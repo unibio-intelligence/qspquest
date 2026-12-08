@@ -42,7 +42,7 @@ python -c "import qspquest; print(qspquest.__version__)"
 qspquest-doctor --json
 ```
 
-Expect version `0.2.0`. The doctor runs a small synthetic model and reports
+Expect version `0.2.1`. The doctor runs a small synthetic model and reports
 its checks and any missing optional dependencies. An import error usually means
 you installed into a different Python interpreter or the native extension could
 not load; use `python -m pip` with the same interpreter. A wheel platform error
@@ -92,7 +92,7 @@ python-libsbml for SBML/OMEX import and export. Install only the extras needed;
 for example with the same local source archive:
 
 ```sh
-python -m pip install './qspquest-0.2.0.tar.gz[interchange]'
+python -m pip install './qspquest-0.2.1.tar.gz[interchange]'
 qspquest-doctor --analysis --interchange --json
 ```
 

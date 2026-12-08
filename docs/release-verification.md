@@ -14,7 +14,7 @@ Actions built it from this repository's release workflow:
 
 ```sh
 sha256sum --check --ignore-missing SHA256SUMS
-gh attestation verify qspquest-0.2.0-cp310-abi3-manylinux_2_28_x86_64.whl \
+gh attestation verify qspquest-0.2.1-cp310-abi3-manylinux_2_28_x86_64.whl \
   --repo unibio-intelligence/qspquest \
   --signer-workflow unibio-intelligence/qspquest/.github/workflows/release.yml
 ```

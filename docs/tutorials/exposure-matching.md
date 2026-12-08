@@ -41,7 +41,7 @@ environment, then run the complete example below.
 ```sh
 python3 -m venv .venv
 . .venv/bin/activate
-python -m pip install qspquest==0.2.0
+python -m pip install qspquest==0.2.1
 ```
 
 ```python

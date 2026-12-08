@@ -39,7 +39,7 @@ nb.metadata = {
     "kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
     "language_info": {"name": "python"},
     "qspquest": {
-        "guide_api": "0.2.0",
+        "guide_api": "0.2.1",
     },
 }
 python_md = replace_once(

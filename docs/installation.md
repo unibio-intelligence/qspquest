@@ -96,12 +96,12 @@ file are attached to the matching
 Check a downloaded file's signed origin with GitHub CLI:
 
 ```sh
-gh attestation verify qspquest-0.2.0-cp310-abi3-macosx_11_0_arm64.whl \
+gh attestation verify qspquest-0.2.1-cp310-abi3-macosx_11_0_arm64.whl \
   --repo unibio-intelligence/qspquest
 ```
 
 The MCP image carries the same attestations; verify it with
-`gh attestation verify oci://ghcr.io/unibio-intelligence/qspquest-mcp:0.2.0 --repo unibio-intelligence/qspquest`.
+`gh attestation verify oci://ghcr.io/unibio-intelligence/qspquest-mcp:0.2.1 --repo unibio-intelligence/qspquest`.
 The all-in-one image, published from releases after 0.1.0, is verified the same
 way with `oci://ghcr.io/unibio-intelligence/qspquest:<version>`.
 [Release verification](release-verification.md) also covers the checksum list
@@ -130,7 +130,7 @@ and writes six result files to `developer-results/`; use a new directory name fo
 each run. No separate model library or analysis packages are needed.
 
 If you already have the matching Python source archive, replace `pip install .`
-with `python -m pip install ./qspquest-0.2.0.tar.gz`.
+with `python -m pip install ./qspquest-0.2.1.tar.gz`.
 
 ### Optional dependencies
 
@@ -159,13 +159,13 @@ The [oral pharmacokinetic (PK) tutorial](tutorials/oral-pk-analysis.md) includes
 synthetic data and a complete fitting workflow. The [Python guide](PYTHON-USER-GUIDE.md) covers the
 public API; the [synthetic notebook](tutorials/synthetic.ipynb) needs no external data.
 For downloaded packages, attach the same extras to the local filename, such as
-`'./qspquest-0.2.0.tar.gz[notebook,interchange]'`.
+`'./qspquest-0.2.1.tar.gz[notebook,interchange]'`.
 
 ## R
 
 These instructions install version 0.1.2 of the QSPQuest R package on Linux
 and macOS. The R package is versioned separately; the Python package and CLI
-described above are version 0.2.0. CRAN provides the earlier R package 0.1.0
+described above are version 0.2.1. CRAN provides the earlier R package 0.1.0
 for Linux and macOS, so `install.packages("qspquest")` installs 0.1.0, not
 0.1.2. Use the [matching source archive](#install-a-downloaded-source-archive)
 for the installed vignette, or [install from a checkout](#install-from-a-checkout)
@@ -281,8 +281,8 @@ pass its path to `pip`. R users install the separate R source archive with
 
 | Installation file | Use | Build tools |
 | --- | --- | --- |
-| `qspquest-0.2.0-cp310-abi3-macosx_11_0_arm64.whl` | CPython 3.10+ on macOS Apple Silicon | None |
-| `qspquest-0.2.0.tar.gz` | Python source installation | Rust 1.89 or newer, Cargo and a native compiler |
+| `qspquest-0.2.1-cp310-abi3-macosx_11_0_arm64.whl` | CPython 3.10+ on macOS Apple Silicon | None |
+| `qspquest-0.2.1.tar.gz` | Python source installation | Rust 1.89 or newer, Cargo and a native compiler |
 | `qspquest_0.1.2.tar.gz` | R source installation | R, its compatible C compiler, Rust 1.89 or newer and Cargo |
 
 The hyphenated `.tar.gz` is the Python package; the underscored archive is the R
@@ -297,14 +297,14 @@ wheel:
 ```sh
 python3 -m venv .venv
 . .venv/bin/activate
-python -m pip install ./qspquest-0.2.0-cp310-abi3-macosx_11_0_arm64.whl
+python -m pip install ./qspquest-0.2.1-cp310-abi3-macosx_11_0_arm64.whl
 qspquest-doctor --json
 python -c "import qspquest; print(qspquest.__version__)"
 ```
 
 On Windows PowerShell, activate with `.venv\Scripts\Activate.ps1`; the macOS
 wheel cannot be installed on Windows or Linux. Use the wheel matching your
-platform from the [wheel table](#python-wheels), or the source route below. Expected version: `0.2.0`.
+platform from the [wheel table](#python-wheels), or the source route below. Expected version: `0.2.1`.
 The doctor runs a small analytic model and reports its checks. To confirm the
 wheel was built from the matching source, save the report and run the checker
 from the extracted complete QSPQuest source archive:

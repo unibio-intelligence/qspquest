@@ -46,7 +46,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends libexpat1 \
     && rm -rf /var/lib/apt/lists/*
 LABEL org.opencontainers.image.title="QSPQuest" \
       org.opencontainers.image.vendor="UniBio Intelligence" \
-      org.opencontainers.image.version="0.2.0" \
+      org.opencontainers.image.version="0.2.1" \
       org.opencontainers.image.licenses="Apache-2.0" \
       org.opencontainers.image.description="QSPQuest CLI and Python analysis; bounded local scientific computation"
 COPY --from=builder /out/inventories/ /opt/qspquest/inventories/

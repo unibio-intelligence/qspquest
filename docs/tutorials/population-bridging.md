@@ -9,12 +9,12 @@ parameters, doses, and cohorts in this tutorial are synthetic. [Uenaka et al.](h
 
 ## Run the example
 
-From the QSPQuest checkout, use Python 3.10 or later with QSPQuest 0.2.0.
+From the QSPQuest checkout, use Python 3.10 or later with QSPQuest 0.2.1.
 
 ```sh
 python3 -m venv .venv
 . .venv/bin/activate
-python -m pip install qspquest==0.2.0
+python -m pip install qspquest==0.2.1
 python docs/examples/population_bridging.py
 ```
 

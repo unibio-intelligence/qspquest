@@ -1,6 +1,6 @@
 {
   "schema": "qspquest.capability-catalog/v1",
-  "package_version": "0.2.0",
+  "package_version": "0.2.1",
   "scope": "Source-declared supported contracts; active build/deployment, request admission and exact release evidence determine executable and qualified status.",
   "key_dimensions": [
     "operation",

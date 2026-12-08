@@ -11,7 +11,7 @@ The Python and CLI helpers compare the simulated concentration `cp(t)` with the
 analytical solution `cp(t) = 2 * exp(-0.1 * t)` and require agreement within
 1e-8 mg/L.
 
-QSPQuest 0.2.0 is distributed as Python wheels on PyPI and as an MCP server
+QSPQuest 0.2.1 is distributed as Python wheels on PyPI and as an MCP server
 image on GitHub Container Registry. The CLI is built from source.
 
 ## Python package

@@ -1,6 +1,6 @@
 {
   "schema": "qspquest.documentation/v1",
-  "package_version": "0.2.0",
+  "package_version": "0.2.1",
   "scope": "Structural model, request, unit, error and source-declared capability guidance; documentation is not model or release qualification.",
   "capabilities_uri": "qspquest://capabilities",
   "capability_catalog_uri": "qspquest://capability-catalog",

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1
+
+- The Python source distribution includes the files needed to build and install the package.
+- Container builds include dependency notices that match the workspace lockfile.
+
 ## 0.2.0
 
 - JSON models can declare one-dimensional or tensor `spatial` fields on
