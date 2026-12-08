@@ -71,6 +71,35 @@ def test_native_helpers_frames_status_and_doctor():
     assert check_environment(analysis=True)["status"] == "passed"
 
 
+def test_adjoint_and_spatial_layout_bindings():
+    decay = (
+        "model adjoint_decay\ntime_unit = h\nparameters\n  cl = 0.3 [L/h]\n  v = 3 [L]\n"
+        "  a0 = 6 [mg]\nstates\n  central = (a0) [mg]\ndynamics\n"
+        "  d/dt(central) = -cl / v * central\noutputs\n  cp = central / v [mg/L]\nend\n"
+    )
+    run = {
+        "schema": "qspquest.run/v0.1",
+        "solver": "diffsol_bdf",
+        "budgets": {"solver_callbacks": 60000, "events": 4, "output_values": 20000},
+        "regimen": {"end": qq.quantity(4, "h"), "samples": [], "administrations": [],
+                    "rtol": 1e-10, "atol": 1e-11},
+    }
+    terms = [{"output": "cp", "time": qq.quantity(t, "h"), "weight": qq.quantity(w, "h")}
+             for t, w in [(1, 1.0), (4, 0.5)]]
+    result = qq.adjoint(decay, {"schema": "qspquest.adjoint/v0.1", "run": run,
+                                "with_respect_to": ["cl"], "objective_unit": "mg.h/L",
+                                "terms": terms})
+    # cp(t) = a0 / v * exp(-cl t / v); d cp / d cl = -t / v * cp.
+    cp = {t: 2 * np.exp(-0.1 * t) for t in (1, 4)}
+    assert result["objective"]["value"] == pytest.approx(cp[1] + 0.5 * cp[4], rel=1e-6)
+    assert result["gradient"][0]["parameter"] == "cl"
+    expected = -(cp[1] + 0.5 * 4 * cp[4]) / 3
+    assert result["gradient"][0]["derivative"]["value"] == pytest.approx(expected, rel=1e-6)
+    spatial = qq.CompiledModel((ROOT / "docs/examples/spatial-diffusion/model.json").read_text())
+    assert len(spatial.spatial_layout["fields"][0]["columns"]) == 40
+    assert qq.CompiledModel(MODEL.read_text()).spatial_layout is None
+
+
 def test_population_resume_preserves_saem_state_and_rng(tmp_path):
     m, subjects, p = cohort()
     for i, s in enumerate(subjects):

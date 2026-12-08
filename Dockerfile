@@ -46,7 +46,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends libexpat1 \
     && rm -rf /var/lib/apt/lists/*
 LABEL org.opencontainers.image.title="QSPQuest" \
       org.opencontainers.image.vendor="UniBio Intelligence" \
-      org.opencontainers.image.version="0.1.1" \
+      org.opencontainers.image.version="0.2.0" \
       org.opencontainers.image.licenses="Apache-2.0" \
       org.opencontainers.image.description="QSPQuest CLI and Python analysis; bounded local scientific computation"
 COPY --from=builder /out/inventories/ /opt/qspquest/inventories/
@@ -89,19 +89,25 @@ USER 10001:10001
 CMD ["python", "/opt/qspquest/start_notebook.py"]
 
 FROM builder AS r-builder
-RUN apt-get update && apt-get install -y --no-install-recommends r-base-dev r-cran-jsonlite \
+RUN apt-get update && apt-get install -y --no-install-recommends r-base-dev ca-certificates curl \
     && rm -rf /var/lib/apt/lists/*
+# Bookworm's jsonlite predates the numeric precision required by the R binding.
+RUN (curl -fsSL https://cloud.r-project.org/src/contrib/jsonlite_2.0.0.tar.gz -o /tmp/jsonlite_2.0.0.tar.gz \
+    || curl -fsSL https://cloud.r-project.org/src/contrib/Archive/jsonlite/jsonlite_2.0.0.tar.gz -o /tmp/jsonlite_2.0.0.tar.gz) \
+    && echo '75eb910c82b350ec33f094779da0f87bff154c232e4ae39c9896a9b89f3ac82d  /tmp/jsonlite_2.0.0.tar.gz' | sha256sum --check \
+    && mkdir -p /out/r-library \
+    && R CMD INSTALL --library=/out/r-library /tmp/jsonlite_2.0.0.tar.gz \
+    && rm /tmp/jsonlite_2.0.0.tar.gz
 COPY scripts/prepare-r-source.py /build/scripts/prepare-r-source.py
 RUN python3 scripts/prepare-r-source.py /tmp/qspquest-r-source \
-    && mkdir -p /out/r-library \
-    && R CMD INSTALL --library=/out/r-library /tmp/qspquest-r-source/qspquest_0.1.1.tar.gz
+    && R_LIBS_USER=/out/r-library R CMD INSTALL --library=/out/r-library /tmp/qspquest-r-source/qspquest_*.tar.gz
 
 RUN --mount=type=bind,source=docker/inventory.sh,target=/tmp/inventory.sh \
     INVENTORY_PYTHON=/opt/build-env/bin/python sh /tmp/inventory.sh /out/inventories/r-builder r-builder "$RUST_IMAGE"
 
 FROM runtime-base AS r
 USER root
-RUN apt-get update && apt-get install -y --no-install-recommends r-base-core r-cran-jsonlite \
+RUN apt-get update && apt-get install -y --no-install-recommends r-base-core \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=r-builder /out/r-library/ /opt/qspquest/r-library/
 COPY --from=tutorial-assets /tutorial/docs/examples/r_quickstart.R /opt/qspquest/r_quickstart.R
@@ -150,7 +156,7 @@ USER root
 LABEL org.opencontainers.image.title="QSPQuest" \
       org.opencontainers.image.source="https://github.com/unibio-intelligence/qspquest" \
       org.opencontainers.image.description="QSPQuest CLI, Python, Jupyter, R and MCP server; bounded local scientific computation"
-RUN apt-get update && apt-get install -y --no-install-recommends r-base-core r-cran-jsonlite \
+RUN apt-get update && apt-get install -y --no-install-recommends r-base-core \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=r-builder /out/r-library/ /opt/qspquest/r-library/
 COPY --from=r-builder /out/inventories/r-builder/ /opt/qspquest/inventories/r-builder/

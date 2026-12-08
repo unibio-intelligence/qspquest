@@ -1,0 +1,98 @@
+{
+  "schema": "qspquest.model/v0.1",
+  "model_id": "sampled_decay",
+  "description": "Synthetic one-compartment decay with a parameterized initial amount.",
+  "time_unit": "h",
+  "parameters": [
+    {
+      "name": "rate",
+      "default": {
+        "value": 0.4,
+        "unit": "1/h"
+      },
+      "transform": "identity",
+      "fixed": false,
+      "description": "Elimination rate."
+    },
+    {
+      "name": "initial",
+      "default": {
+        "value": 2,
+        "unit": "mg"
+      },
+      "transform": "identity",
+      "fixed": false,
+      "description": "Initial amount."
+    },
+    {
+      "name": "volume",
+      "default": {
+        "value": 3,
+        "unit": "L"
+      },
+      "transform": "identity",
+      "fixed": false,
+      "description": "Distribution volume."
+    }
+  ],
+  "states": [
+    {
+      "name": "central",
+      "unit": "mg",
+      "initial": {
+        "kind": "expression",
+        "expression": {
+          "kind": "symbol",
+          "name": "initial"
+        }
+      },
+      "rhs": {
+        "kind": "binary",
+        "operator": "multiply",
+        "arguments": [
+          {
+            "kind": "quantity",
+            "quantity": {
+              "value": -1,
+              "unit": "1"
+            }
+          },
+          {
+            "kind": "binary",
+            "operator": "multiply",
+            "arguments": [
+              {
+                "kind": "symbol",
+                "name": "rate"
+              },
+              {
+                "kind": "symbol",
+                "name": "central"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "name": "concentration",
+      "unit": "mg/L",
+      "expression": {
+        "kind": "binary",
+        "operator": "divide",
+        "arguments": [
+          {
+            "kind": "symbol",
+            "name": "central"
+          },
+          {
+            "kind": "symbol",
+            "name": "volume"
+          }
+        ]
+      }
+    }
+  ]
+}

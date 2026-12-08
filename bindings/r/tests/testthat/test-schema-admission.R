@@ -21,6 +21,36 @@ test_that("NONMEM-style records require a current run schema", {
   }
 })
 
+test_that("NONMEM metadata stays in the source without changing requests", {
+  decorated <- transform(records, WT = 70, CENS = 0)
+  adapt <- function(data) nonmem_requests(data, run, c(`1` = "central"), "h", "mg")
+  expect_identical(adapt(decorated)$source, decorated)
+  expect_identical(adapt(decorated)$subjects, prepare(run)$subjects)
+  expect_error(adapt(transform(decorated, CENS = 1)), "censored observations")
+
+  metadata_only <- data.frame(ID = "A", TIME = 1, EVID = 0, DV_NOTE = "manual entry")
+  expect_identical(adapt(metadata_only)$source, metadata_only)
+  expect_error(adapt(data.frame(ID = "A", TIME = c(0, 1), EVID = c(1, 0),
+                              AMT = c(6, 0), CMT_LABEL = c(1, 2))),
+               "dose CMT")
+})
+
+test_that("NONMEM lookalike and unimplemented columns are rejected", {
+  adapt <- function(data) nonmem_requests(data, run, c(`1` = "central"), "h", "mg")
+  doses <- data.frame(ID = "A", TIME = c(0, 1), EVID = c(1, 0), CMT = 1,
+                      AMT = c(6, 0), DV = c(NA, 1), MDV = c(1, 0))
+  for (column in c("rate", "Addl", "ii", "ss", "mdv", "dv"))
+    expect_error(adapt(`[[<-`(doses, column, value = 0)), "uppercase NONMEM names")
+  for (column in c("DUR", "tinf", "DVID", "YTYPE", "LIMIT", "LLOQ"))
+    expect_error(adapt(`[[<-`(doses, column, value = 0)), "unsupported record columns")
+  for (column in c("BLOQ", "bql")) {
+    expect_identical(adapt(`[[<-`(doses, column, value = 0))$subjects, adapt(doses)$subjects)
+    expect_error(adapt(`[[<-`(doses, column, value = c(0, 1))), "censored observations")
+  }
+  # Flags on excluded rows do not reject the dataset.
+  expect_no_error(adapt(transform(doses, BLQ = c(1, 0))))
+})
+
 test_that("individual fit data require current fit and sensitivity schemas", {
   prepared <- prepare(run)
   fit <- list(schema = "qspquest.fit/v0.1", problem = list(kind = "individual", request = list(
@@ -78,4 +108,32 @@ test_that("result data frames require a current result schema", {
   expect_s3_class(empty_frame, "data.frame")
   expect_equal(nrow(empty_frame), 0L)
   expect_identical(names(empty_frame), c("TIME", "SIDE", "OUTPUT", "VALUE", "UNIT"))
+})
+
+test_that("request constructors encode singleton arrays and preserve overrides", {
+  dose <- bolus_dose("central", time = 30, amount = 6, time_unit = "min",
+                     amount_unit = "mg", bioavailability = 0.8)
+  budgets <- list(solver_callbacks = 100L, events = 10L, output_values = 20L)
+  request <- run_request(2, "h", samples = c(t1 = 1), administrations = list(dose1 = dose),
+                         solver = "diffsol_tsit45", budgets = budgets)
+  encoded <- jsonlite::fromJSON(qspquest:::.encode(request), simplifyVector = FALSE)
+  expect_identical(encoded$regimen$samples, list(list(value = 1L, unit = "h")))
+  expect_equal(encoded$regimen$administrations, list(dose))
+  expect_identical(encoded$solver, "diffsol_tsit45")
+  expect_identical(encoded$budgets, budgets)
+  expect_error(run_request(2, NA_character_), "time_unit must be a nonempty string")
+  expect_error(bolus_dose("central", 0, 1i, "h", "mg"), "amount must be a finite number")
+
+  bound <- list(parameter = "cl", lower = list(value = 0.1, unit = "L/h"),
+                upper = list(value = 2, unit = "L/h"))
+  tolerance <- list(cl = list(central = list(value = 1e-9, unit = "mg.h/L")))
+  fit <- individual_fit_request(list(cl = bound), tolerance, max_iterations = 10L)
+  encoded <- jsonlite::fromJSON(qspquest:::.encode(fit), simplifyVector = FALSE)
+  config <- encoded$problem$request
+  expect_identical(config$objective$simulation$with_respect_to, list("cl"))
+  expect_identical(config$objective$simulation$derivative_absolute_tolerances, tolerance)
+  expect_identical(config$max_iterations, 10L)
+  expect_error(individual_fit_request(list(bound, bound), tolerance), "each fitted parameter once")
+  expect_error(individual_fit_request(list(bound), list()),
+               "derivative_absolute_tolerances must be a nonempty list")
 })

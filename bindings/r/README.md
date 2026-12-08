@@ -15,17 +15,23 @@ bytes; model text and requests up to one million bytes.
 
 ## Installation
 
-Install the standalone `qspquest_0.1.1.tar.gz` archive with R, its compatible C
-compiler, Rust 1.89 or newer and Cargo on `PATH`:
+On Linux and macOS, use the matching `qspquest_0.1.2.tar.gz` source archive
+for the examples below. Install R, a compatible C compiler, and Rust 1.89 or
+newer with Cargo on `PATH`. Run these commands from the archive's directory.
 
 ```r
 install.packages("jsonlite", repos = "https://cloud.r-project.org")
-install.packages("qspquest_0.1.1.tar.gz", repos = NULL, type = "source")
+install.packages("qspquest_0.1.2.tar.gz", repos = NULL, type = "source")
 library(qspquest)
 packageVersion("qspquest")
+vignette("dose-simulation-and-fitting", package = "qspquest")
 ```
 
-Expected version: `0.1.1`. The archive contains the Rust workspace and builds the
+The installed tutorial uses `run_request()`, `bolus_dose()`, and
+`individual_fit_request()` to simulate a dose, fit concentrations from a CSV
+file, and plot observed versus predicted values.
+
+Expected version: `0.1.2`. The archive contains the Rust workspace and builds the
 native engine locally. Cargo downloads locked registry dependencies on the first
 installation. An offline installation requires those dependencies already cached;
 set `CARGO_NET_OFFLINE=true` to require offline operation. The package links to
@@ -37,22 +43,25 @@ figures](../../docs/tutorials/publication-figures.md#r).
 
 See [installation](../../docs/installation.md#r) for terminal commands, platform
 limits and preparing the archive, and the [R guide](../../docs/R-USER-GUIDE.md)
-for a complete simulation and fitting workflow. The archive route is checked on
-macOS ARM64 and in the Linux ARM64 R image; other platforms are untested. QSPQuest
-is not yet published to CRAN or R-universe.
+for a complete simulation and fitting workflow. The standalone archive route
+is checked on macOS ARM64 and in the Linux ARM64 R image.
 
 To prepare a Linux/macOS source candidate for CRAN, from the complete project
-checkout run:
+checkout with the locked Cargo dependencies cached, run:
 
 ```sh
 python3 scripts/prepare-r-source.py /tmp/qspquest-cran --cran
-R CMD check --as-cran /tmp/qspquest-cran/qspquest_0.1.1.tar.gz
+R CMD check --as-cran --no-manual /tmp/qspquest-cran/qspquest_0.1.2.tar.gz
 ```
+
+The archive includes a versioned HTML vignette generated from the source with
+base R. The check installs the package, executes the vignette examples against
+the native engine, and rebuilds the HTML.
 
 Preparation uses the existing Cargo cache to bundle the locked Rust dependency
 sources with their licenses and author credits. It refuses dependency version,
 source or checksum changes. The resulting archive compiles offline with at most
-two jobs and includes a complete installed tutorial at
+two jobs and includes both the vignette and the runnable script at
 `system.file("doc", "quickstart.R", package = "qspquest")`. Its source package
 supports Unix platforms; Windows binaries are not bundled. Check the exact
 archive on the target platforms before submission. Rust 1.89 or newer is required; the release checks use 1.98.1.
@@ -107,8 +116,12 @@ covariate changes, checkpoints and sampling lists must be empty. The native
 engine validates units, time bounds and model targets when executed.
 Same-time observations use the explicit global pre/post setting, never source
 row order. Negative RATE, nonzero SS, EVID 2/3/4, dose fields on observation
-rows, and additional columns are rejected. Covariates, censoring and endpoint
-mapping are not supported; this is not a general NONMEM importer.
+rows, and included observations flagged by CENS, BLQ, BLOQ or BQL are
+rejected. Record columns must use uppercase names; lowercase or mixed-case
+spellings such as `rate` are rejected, as are DUR, TINF, DVID, YTYPE, LIMIT and
+LLOQ columns, which this adapter does not apply. Additional columns such as WT
+are preserved in the source data. Supply model covariates through the template
+and map fitting endpoints explicitly.
 
 Record terminology follows the [NONMEM Users Guide VIII](https://nonmem.iconplc.com/nonmem744/guides/VIII.pdf).
 The converter is independently authored from the data contract.
@@ -184,9 +197,10 @@ observed <- population_fit_observation_data_frame(fitted)
 `prepared$mapping` preserves source rows as one-based `SOURCE_ROW` and native
 subject/observation/result indices as zero-based columns. Subject order follows
 first appearance of each ID. FOCEI and SAEM fitted observations are checked against
-the mapping and returned with DV, PRED, IPRED, units, and residuals. A residual
-is `NA` when its units differ; no implicit unit conversion occurs in the R
-table. The subject table includes eta, the fitted fixed effect, and the derived
+the mapping and returned with DV, PRED, IPRED, units, and residuals. RESID
+and IRES convert DV to the corresponding prediction unit before subtraction.
+A residual is `NA` when conversion is unavailable or either value is missing.
+The subject table includes eta, the fitted fixed effect, and the derived
 individual parameter on its declared unit scale. Subject eta estimates and
 conditional likelihoods remain available. Fitted rows can accompany a
 nonconverged diagnostic result; inspect status and the method-specific objective

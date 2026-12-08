@@ -1,0 +1,32 @@
+{
+  "schema": "qspquest.run/v0.1",
+  "solver": "diffsol_bdf",
+  "budgets": {
+    "solver_callbacks": 60000,
+    "events": 4,
+    "output_values": 20000
+  },
+  "regimen": {
+    "end": {
+      "value": 1,
+      "unit": "h"
+    },
+    "samples": [
+      {
+        "value": 0.2,
+        "unit": "h"
+      },
+      {
+        "value": 0.6,
+        "unit": "h"
+      },
+      {
+        "value": 0.8,
+        "unit": "h"
+      }
+    ],
+    "administrations": [],
+    "rtol": 1e-10,
+    "atol": 1e-11
+  }
+}

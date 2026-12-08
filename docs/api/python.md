@@ -41,6 +41,14 @@ CompiledModel.__init__(self, source)
 
 See the versioned native request contract.
 
+### CompiledModel.spatial_layout
+
+```python
+CompiledModel.spatial_layout(self)
+```
+
+Coordinates and result columns for spatial fields, or None for scalar models.
+
 ### CompiledModel.model_content_hash
 
 ```python
@@ -212,6 +220,14 @@ CompiledModel.event_sensitivities(self, run, parameters, **options)
 ```
 
 See the versioned native request contract.
+
+### adjoint
+
+```python
+adjoint(source, request)
+```
+
+Differentiate a sampled scalar objective with the native adjoint solver.
 
 ### fitting_identity
 

@@ -387,6 +387,12 @@ impl CompiledDocument {
             data.push((output, observation.row, value, sd));
         }
 
+        if !self.root_events.is_empty() && request.run.regimen.observations.is_none() {
+            return Err(scalar_error_at(
+                invalid("scalar fitting with root events requires explicit regimen observations"),
+                "/run/regimen/observations",
+            ));
+        }
         let prepared = self
             .prepare_selected(&request.run, None)
             .map_err(|error| scalar_error_at(error, "/run"))?;

@@ -192,3 +192,61 @@ pub struct SensitivityResult {
     /// Parameter-major columns sharing the nested result's times and sides.
     pub derivatives: Vec<SensitivityColumn>,
 }
+
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub enum AdjointSchema {
+    #[serde(rename = "qspquest.adjoint/v0.1")]
+    V01,
+}
+
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AdjointTerm {
+    pub time: Quantity,
+    pub output: String,
+    pub weight: Quantity,
+}
+
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AdjointRequest {
+    pub schema: AdjointSchema,
+    pub run: RunRequest,
+    pub with_respect_to: Vec<String>,
+    pub objective_unit: String,
+    pub terms: Vec<AdjointTerm>,
+    /// Scalar tolerance in each objective/state unit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub adjoint_atol: Option<f64>,
+    /// Scalar tolerance in each objective/parameter unit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gradient_atol: Option<f64>,
+}
+
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub enum AdjointResultSchema {
+    #[serde(rename = "qspquest.adjoint-result/v0.1")]
+    V01,
+}
+
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AdjointDerivative {
+    pub parameter: String,
+    pub derivative: Quantity,
+}
+
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AdjointResult {
+    pub schema: AdjointResultSchema,
+    pub objective: Quantity,
+    pub gradient: Vec<AdjointDerivative>,
+    pub identity: ExecutionIdentity,
+}

@@ -1,0 +1,56 @@
+{
+  "schema": "qspquest.model/v0.1",
+  "model_id": "threshold_reset",
+  "description": "Synthetic constant accumulation with a one-shot reset.",
+  "time_unit": "h",
+  "parameters": [],
+  "states": [
+    {
+      "name": "central",
+      "unit": "mg",
+      "initial": {
+        "kind": "quantity",
+        "quantity": {
+          "value": 0,
+          "unit": "mg"
+        }
+      },
+      "rhs": {
+        "kind": "quantity",
+        "quantity": {
+          "value": 1,
+          "unit": "mg/h"
+        }
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "name": "amount",
+      "unit": "mg",
+      "expression": {
+        "kind": "symbol",
+        "name": "central"
+      }
+    }
+  ],
+  "root_events": [
+    {
+      "name": "reset_at_threshold",
+      "output": "amount",
+      "threshold": {
+        "value": 0.4,
+        "unit": "mg"
+      },
+      "direction": "rising",
+      "action": {
+        "kind": "reset",
+        "target": "central",
+        "value": {
+          "value": 0.1,
+          "unit": "mg"
+        }
+      }
+    }
+  ]
+}

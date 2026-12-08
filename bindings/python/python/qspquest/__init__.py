@@ -14,6 +14,7 @@ __all__ = [
     "fit_gamma_poisson",
     "fit_probit_normal_binomial",
     "fitting_identity",
+    "adjoint",
     "__version__",
     "fit_data",
     "fit_population",
@@ -76,6 +77,11 @@ class CompiledModel:
 
     def __init__(self, source):
         self._model = _call(_native.CompiledModel, _encode(source))
+
+    @property
+    def spatial_layout(self):
+        """Coordinates and result columns for spatial fields, or None for scalar models."""
+        return json.loads(_call(self._model.spatial_layout_json))
 
     @property
     def model_content_hash(self):
@@ -177,6 +183,11 @@ class CompiledModel:
 
     def event_sensitivities(self, run, parameters, **options):
         return AnalysisResult(event_sensitivities(self, run, parameters, **options))
+
+
+def adjoint(source, request):
+    """Differentiate a sampled scalar objective with the native adjoint solver."""
+    return json.loads(_call(_native.adjoint_json, _encode(source), _encode(request)))
 
 
 def fitting_identity(source, request, operation, *, result=None):

@@ -35,6 +35,10 @@ model's dose scale; resets use state storage units. Times and infusion durations
 use `time_unit`. Requested observations preserve order, duplicates and sides;
 `observation_rows` maps them to driver rows, including the shared smooth row
 that can satisfy either side at a time without a discontinuity.
+With root events, the schedule and index mappings describe fixed coordinates.
+The workload counts include space for the dynamic pre/post rows, whose actual
+times are available after execution. Row-indexed Morris and scalar fitting
+require explicit regimen observations for these models.
 `selected_outputs` preserves an explicit selection versus the implicit full
 set. Binding phases describe integration inputs; `readout_overrides` records
 the actual pointwise predicate inputs for each affected observation before any
@@ -576,3 +580,28 @@ fixed-point existence are checked only during execution. A successful plan does
 not prove the solve will succeed or that the fixed point is unique or stable. BDF
 convergence depends on the supplied seed and requires two consecutive passing
 cycle residuals. Failed solves return no partial fixed point.
+
+## Sampled adjoint objective
+
+An [adjoint request](schema/adjoint-request.schema.json) wraps a smooth native
+BDF run. Set `with_respect_to` to the ordered model parameters,
+`objective_unit` to the scalar objective's unit, and `terms` to a list of
+`time`, `output` and `weight` records. A term contributes the readout times its
+weight, converted into the objective unit. Multiple terms can share a time.
+Use the terms for objective times and leave the run's sampling grid empty.
+
+The [adjoint result](schema/adjoint-result.schema.json) contains the scalar
+`objective` and an ordered `gradient`. Derivative units are objective units
+divided by declared parameter units. The gradient includes parameter
+dependence in the dynamics, initial conditions and objective readouts. An
+explicit initial-state override is constant for differentiation. The reverse
+solve uses the primal relative tolerance. Optional `adjoint_atol` and
+`gradient_atol` are positive scalars in each objective/state and
+objective/parameter unit respectively. Both default to 1e-10.
+
+The request allows 1–1024 terms, 1–256 parameters and up to 1024 compiled
+states. It requires constant bindings, smooth dynamics and readouts, and a
+run without events, checkpoints or trajectory invariants. Built-in
+`linear_pk` models declare nonnegativity invariants and return `unsupported`
+for adjoint requests. The output budget reserves the forward checkpoints as
+well as samples for the reverse solve.

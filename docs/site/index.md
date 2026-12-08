@@ -10,6 +10,9 @@ and alternative interfaces.
 | Run a published pharmacology model | [Model-library setup](shared-models.md) · [Catalog](https://github.com/unibio-intelligence/qspquest-models) |
 | Use Python or R | [Python guide](../PYTHON-USER-GUIDE.md) · [R guide](../R-USER-GUIDE.md) |
 | Learn PK/PD analysis step by step | [PK/PD tutorials](../tutorials/pk-pd-journeys.md): single dose, multiple doses, fitting, population analysis, model evaluation |
+| Simulate a threshold intervention or differentiate a sampled objective | [Root events and adjoints](../tutorials/root-events-and-adjoints.md) |
+| Simulate spatial models (PDEs) | [Reacting slab](../tutorials/spatial-diffusion.md) · [Radial tissue exposure](../tutorials/radial-tissue-exposure.md) · [Spatial exchange and fitting](../tutorials/spatial-exchange.md) |
+| Match exposure across regimens or populations | [Exposure matching](../tutorials/exposure-matching.md) |
 | Write a model and fit observations | [Model equations](../modeling.md) · [Oral PK analysis](../tutorials/oral-pk-analysis.md) |
 | Explore a QSP mechanism | [Target-gated cargo tutorial](https://github.com/unibio-intelligence/qspquest-models/blob/main/tutorials/qsp-gated-cargo.md) |
 | Use Docker, a browser or MCP | [Docker](containers.md) · [WebAssembly](../browser.md) · [MCP](../../bindings/mcp/README.md) |

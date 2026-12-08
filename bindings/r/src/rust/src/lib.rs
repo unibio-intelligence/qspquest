@@ -1,6 +1,7 @@
 use extendr_api::prelude::*;
 type NativeResult<T> = std::result::Result<T, String>;
 use qspquest_core::model::ModelDocument;
+use qspquest_core::units::Unit;
 use qspquest_modeling::document::{sensitivity::CompiledSensitivityDocument, CompiledDocument};
 use std::sync::Arc;
 struct RModel {
@@ -124,4 +125,19 @@ fn qspquest_analysis(
 fn qspquest_analysis_record(operation: &str, arguments: &str) -> NativeResult<String> {
     analysis(None, operation, arguments)
 }
-extendr_module! {mod qspquest; fn qspquest_compile; fn qspquest_execute; fn qspquest_analysis; fn qspquest_analysis_record; fn qspquest_fit_gamma_poisson; fn qspquest_fit_probit_normal_binomial;}
+#[extendr]
+fn qspquest_convert_quantities(values: Doubles, from: &str, to: &str) -> Doubles {
+    let Ok((source, target)) = Unit::parse(from).and_then(|source| Ok((source, Unit::parse(to)?)))
+    else {
+        return Doubles::new_with_na(values.len());
+    };
+    values
+        .iter()
+        .map(|value| {
+            source
+                .convert(value.0, target)
+                .map_or_else(|_| Rfloat::na(), Rfloat::from)
+        })
+        .collect()
+}
+extendr_module! {mod qspquest; fn qspquest_compile; fn qspquest_execute; fn qspquest_analysis; fn qspquest_analysis_record; fn qspquest_fit_gamma_poisson; fn qspquest_fit_probit_normal_binomial; fn qspquest_convert_quantities;}

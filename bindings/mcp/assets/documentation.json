@@ -1,6 +1,6 @@
 {
   "schema": "qspquest.documentation/v1",
-  "package_version": "0.1.1",
+  "package_version": "0.2.0",
   "scope": "Structural model, request, unit, error and source-declared capability guidance; documentation is not model or release qualification.",
   "capabilities_uri": "qspquest://capabilities",
   "capability_catalog_uri": "qspquest://capability-catalog",
@@ -326,6 +326,8 @@
       "anchors": [
         "executable-document",
         "native-model-document",
+        "root-triggered-events",
+        "spatial-fields",
         "validation"
       ]
     },
@@ -416,6 +418,7 @@
         "prepare-a-morris-analysis",
         "request",
         "result",
+        "sampled-adjoint-objective",
         "scientific-run-and-result-envelopes",
         "sensitivities-and-gaussian-objective-preparation",
         "static-native-planning"
@@ -491,6 +494,22 @@
         "units-implemented-subset-and-lowering-contract",
         "years"
       ]
+    },
+    {
+      "uri": "qspquest://schema/adjoint-request",
+      "title": "adjoint-request.schema.json",
+      "mime_type": "application/json",
+      "asset": "spec/schema/adjoint-request.schema.json",
+      "source": "spec/schema/adjoint-request.schema.json",
+      "anchors": []
+    },
+    {
+      "uri": "qspquest://schema/adjoint-result",
+      "title": "adjoint-result.schema.json",
+      "mime_type": "application/json",
+      "asset": "spec/schema/adjoint-result.schema.json",
+      "source": "spec/schema/adjoint-result.schema.json",
+      "anchors": []
     },
     {
       "uri": "qspquest://schema/capability-catalog",

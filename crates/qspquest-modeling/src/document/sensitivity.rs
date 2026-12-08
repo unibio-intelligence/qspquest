@@ -27,135 +27,141 @@ pub struct BoundSensitivityDocument {
     readouts: UnitBoundSensitivityReadouts,
     checkpoints: Vec<f64>,
 }
-impl CompiledSensitivityDocument {
-    pub fn compile(document: &ModelDocument, parameters: &[String]) -> Result<Arc<Self>, Error> {
-        let primal = CompiledDocument::compile(document)?;
-        let lowered;
-        let document = if document.linear_pk.is_some() {
-            lowered = CompiledDocument::lower_linear_pk(document)?;
-            &lowered
-        } else {
-            document
-        };
-        if !document.switches.is_empty()
-            || !document.dose_switches.is_empty()
-            || !document.dose_history.is_empty()
-        {
-            return Err(Error::new(
-                ErrorCode::Unsupported,
-                "document sensitivities do not yet support history or moving event boundaries",
-            ));
-        }
-        if parameters
-            .iter()
-            .any(|name| !document.parameters.iter().any(|p| &p.name == name))
-        {
-            return Err(invalid(
-                "select declared model parameters for document sensitivities",
-            ));
-        }
-        let mut definition = runtime::UnitModelDefinition {
-            time_unit: Unit::parse(&document.time_unit)?,
-            bindings: document
-                .parameters
-                .iter()
-                .map(|p| {
-                    Ok(runtime::BindingDefinition {
-                        name: p.name.clone(),
-                        unit: Unit::parse(&p.default.unit)?,
-                        bounds: p
-                            .bounds
-                            .as_ref()
-                            .map(|[a, b]| Ok::<_, Error>((quantity(a)?, quantity(b)?)))
-                            .transpose()?,
-                    })
-                })
-                .collect::<Result<_, Error>>()?,
-            states: document
-                .states
-                .iter()
-                .map(|s| {
-                    Ok(runtime::UnitStateDefinition {
-                        name: s.name.clone(),
-                        unit: Unit::parse(&s.unit)?,
-                        initial: match &s.initial {
-                            Initial::Quantity { quantity: q } => {
-                                runtime::InitialCondition::Quantity(quantity(q)?)
-                            }
-                            Initial::Expression { expression } => {
-                                runtime::InitialCondition::Expression(expression.clone())
-                            }
-                        },
-                        rhs: s.rhs.clone(),
-                        dosing: s
-                            .dosing
-                            .as_ref()
-                            .map(|d| {
-                                Ok::<_, Error>((Unit::parse(&d.amount_unit)?, d.scale.clone()))
-                            })
-                            .transpose()?,
-                    })
-                })
-                .collect::<Result<_, Error>>()?,
-        };
-        for c in &document.covariates {
-            definition.bindings.push(runtime::BindingDefinition {
-                name: c.name.clone(),
-                unit: Unit::parse(&c.unit)?,
-                bounds: None,
-            });
-        }
-        let derived = document
-            .individual
+pub(super) struct SensitivitySource {
+    pub primal: Arc<CompiledDocument>,
+    pub definition: runtime::UnitModelDefinition,
+    pub outputs: Vec<UnitSensitivityReadout>,
+    pub expanded: bool,
+}
+
+pub(super) fn sensitivity_source(
+    document: &ModelDocument,
+    parameters: &[String],
+) -> Result<SensitivitySource, Error> {
+    if !document.root_events.is_empty() {
+        return Err(Error::new(
+            ErrorCode::Unsupported,
+            "forward sensitivities require a model without root events",
+        ));
+    }
+    let primal = CompiledDocument::compile(document)?;
+    let lowered;
+    let document = if let Some(spatial) = &document.spatial {
+        (lowered, _) = super::spatial::lower(document, spatial)?;
+        &lowered
+    } else if document.linear_pk.is_some() {
+        lowered = CompiledDocument::lower_linear_pk(document)?;
+        &lowered
+    } else {
+        document
+    };
+    if !document.switches.is_empty()
+        || !document.dose_switches.is_empty()
+        || !document.dose_history.is_empty()
+    {
+        return Err(Error::new(
+            ErrorCode::Unsupported,
+            "document sensitivities do not yet support history or moving event boundaries",
+        ));
+    }
+    if parameters
+        .iter()
+        .any(|name| !document.parameters.iter().any(|p| &p.name == name))
+    {
+        return Err(invalid(
+            "select declared model parameters for document sensitivities",
+        ));
+    }
+    let mut definition = runtime::UnitModelDefinition {
+        time_unit: Unit::parse(&document.time_unit)?,
+        bindings: document
+            .parameters
             .iter()
             .map(|p| {
-                Ok(UnitDerivedBinding {
+                Ok(runtime::BindingDefinition {
                     name: p.name.clone(),
-                    unit: primal
-                        .individual
-                        .iter()
-                        .find(|(n, _, _)| n == &p.name)
-                        .ok_or_else(|| invalid("missing individual unit"))?
-                        .1,
-                    expression: p.expression.clone(),
+                    unit: Unit::parse(&p.default.unit)?,
+                    bounds: p
+                        .bounds
+                        .as_ref()
+                        .map(|[a, b]| Ok::<_, Error>((quantity(a)?, quantity(b)?)))
+                        .transpose()?,
                 })
             })
-            .collect::<Result<Vec<_>, Error>>()?;
-        let mut outputs = document
-            .outputs
-            .iter()
-            .map(|o| {
-                Ok(UnitSensitivityReadout {
-                    expression: o.expression.clone(),
-                    unit: Unit::parse(&o.unit)?,
-                })
-            })
-            .collect::<Result<Vec<_>, Error>>()?;
-        let mut lags = document
+            .collect::<Result<_, Error>>()?,
+        states: document
             .states
             .iter()
-            .filter_map(|s| {
-                s.dosing
-                    .as_ref()
-                    .and_then(|d| d.lag.as_ref())
-                    .map(|e| (s.name.clone(), e.clone()))
-            })
-            .collect::<Vec<_>>();
-        if !document.definitions.is_empty() {
-            let mut symbols = definition
-                .bindings
-                .iter()
-                .map(|b| {
-                    (
-                        Symbol {
-                            name: b.name.clone(),
-                            kind: SymbolKind::Parameter,
-                        },
-                        b.unit,
-                    )
+            .map(|s| {
+                Ok(runtime::UnitStateDefinition {
+                    name: s.name.clone(),
+                    unit: Unit::parse(&s.unit)?,
+                    initial: match &s.initial {
+                        Initial::Quantity { quantity: q } => {
+                            runtime::InitialCondition::Quantity(quantity(q)?)
+                        }
+                        Initial::Expression { expression } => {
+                            runtime::InitialCondition::Expression(expression.clone())
+                        }
+                    },
+                    rhs: s.rhs.clone(),
+                    dosing: s
+                        .dosing
+                        .as_ref()
+                        .map(|d| Ok::<_, Error>((Unit::parse(&d.amount_unit)?, d.scale.clone())))
+                        .transpose()?,
                 })
-                .collect::<Vec<_>>();
-            symbols.extend(derived.iter().map(|b| {
+            })
+            .collect::<Result<_, Error>>()?,
+    };
+    for c in &document.covariates {
+        definition.bindings.push(runtime::BindingDefinition {
+            name: c.name.clone(),
+            unit: Unit::parse(&c.unit)?,
+            bounds: None,
+        });
+    }
+    let derived = document
+        .individual
+        .iter()
+        .map(|p| {
+            Ok(UnitDerivedBinding {
+                name: p.name.clone(),
+                unit: primal
+                    .individual
+                    .iter()
+                    .find(|(n, _, _)| n == &p.name)
+                    .ok_or_else(|| invalid("missing individual unit"))?
+                    .1,
+                expression: p.expression.clone(),
+            })
+        })
+        .collect::<Result<Vec<_>, Error>>()?;
+    let mut outputs = document
+        .outputs
+        .iter()
+        .map(|o| {
+            Ok(UnitSensitivityReadout {
+                expression: o.expression.clone(),
+                unit: Unit::parse(&o.unit)?,
+            })
+        })
+        .collect::<Result<Vec<_>, Error>>()?;
+    let mut lags = document
+        .states
+        .iter()
+        .filter_map(|s| {
+            s.dosing
+                .as_ref()
+                .and_then(|d| d.lag.as_ref())
+                .map(|e| (s.name.clone(), e.clone()))
+        })
+        .collect::<Vec<_>>();
+    if !document.definitions.is_empty() {
+        let mut symbols = definition
+            .bindings
+            .iter()
+            .map(|b| {
                 (
                     Symbol {
                         name: b.name.clone(),
@@ -163,64 +169,101 @@ impl CompiledSensitivityDocument {
                     },
                     b.unit,
                 )
-            }));
-            symbols.extend(definition.states.iter().map(|s| {
-                (
-                    Symbol {
-                        name: s.name.clone(),
-                        kind: SymbolKind::State,
-                    },
-                    s.unit,
-                )
-            }));
+            })
+            .collect::<Vec<_>>();
+        symbols.extend(derived.iter().map(|b| {
+            (
+                Symbol {
+                    name: b.name.clone(),
+                    kind: SymbolKind::Parameter,
+                },
+                b.unit,
+            )
+        }));
+        symbols.extend(definition.states.iter().map(|s| {
+            (
+                Symbol {
+                    name: s.name.clone(),
+                    kind: SymbolKind::State,
+                },
+                s.unit,
+            )
+        }));
+        symbols.push((
+            Symbol {
+                name: "time".into(),
+                kind: SymbolKind::Time,
+            },
+            definition.time_unit,
+        ));
+        for s in &definition.states {
             symbols.push((
                 Symbol {
-                    name: "time".into(),
-                    kind: SymbolKind::Time,
+                    name: format!("input_{}", s.name),
+                    kind: SymbolKind::Input,
                 },
-                definition.time_unit,
+                s.unit.divide(definition.time_unit)?,
             ));
-            for s in &definition.states {
-                symbols.push((
-                    Symbol {
-                        name: format!("input_{}", s.name),
-                        kind: SymbolKind::Input,
-                    },
-                    s.unit.divide(definition.time_unit)?,
-                ));
+        }
+        let mut expanded = definitions::Expanded::new(&document.definitions, &symbols)?;
+        for state in &mut definition.states {
+            state.rhs = expanded.expand(&state.rhs, "sensitivity.rhs")?;
+            if let runtime::InitialCondition::Expression(e) = &mut state.initial {
+                *e = expanded.expand(e, "sensitivity.initial")?;
             }
-            let mut expanded = definitions::Expanded::new(&document.definitions, &symbols)?;
-            for state in &mut definition.states {
-                state.rhs = expanded.expand(&state.rhs, "sensitivity.rhs")?;
-                if let runtime::InitialCondition::Expression(e) = &mut state.initial {
-                    *e = expanded.expand(e, "sensitivity.initial")?;
-                }
-                if let Some((_, e)) = &mut state.dosing {
-                    *e = expanded.expand(e, "sensitivity.dosing")?;
-                }
-            }
-            for o in &mut outputs {
-                o.expression = expanded.expand(&o.expression, "sensitivity.output")?;
-            }
-            for (name, expression) in &mut lags {
-                *expression = expanded.expand(expression, &format!("states.{name}.dosing.lag"))?;
+            if let Some((_, e)) = &mut state.dosing {
+                *e = expanded.expand(e, "sensitivity.dosing")?;
             }
         }
-        fn depends(expression: &qspquest_core::expression::Expr, parameter: &str) -> bool {
-            matches!(expression,qspquest_core::expression::Expr::Symbol{name} if name==parameter)
-                || expression.children().iter().any(|e| depends(e, parameter))
+        for o in &mut outputs {
+            o.expression = expanded.expand(&o.expression, "sensitivity.output")?;
         }
-        for (state, expression) in lags {
-            if let Some(parameter) = parameters.iter().find(|p| depends(&expression, p)) {
-                let mut error=Error::new(ErrorCode::Unsupported,format!("model lag depends on selected sensitivity parameter {parameter}; moving-event derivatives are not implemented"));
-                error.expression = Some(format!("states.{state}.dosing.lag"));
-                return Err(error);
-            }
+        for (name, expression) in &mut lags {
+            *expression = expanded.expand(expression, &format!("states.{name}.dosing.lag"))?;
         }
-        let (definition, outputs) = resolve_unit_bindings(&definition, &derived, &outputs)?;
+    }
+    fn depends(expression: &qspquest_core::expression::Expr, parameter: &str) -> bool {
+        matches!(expression,qspquest_core::expression::Expr::Symbol{name} if name==parameter)
+            || expression.children().iter().any(|e| depends(e, parameter))
+    }
+    for (state, expression) in lags {
+        if let Some(parameter) = parameters.iter().find(|p| depends(&expression, p)) {
+            let mut error=Error::new(ErrorCode::Unsupported,format!("model lag depends on selected sensitivity parameter {parameter}; moving-event derivatives are not implemented"));
+            error.expression = Some(format!("states.{state}.dosing.lag"));
+            return Err(error);
+        }
+    }
+    let expanded = !document.definitions.is_empty();
+    let (definition, outputs) =
+        resolve_unit_bindings_mode(&definition, &derived, &outputs, expanded)?;
+    Ok(SensitivitySource {
+        primal,
+        definition,
+        outputs,
+        expanded,
+    })
+}
+
+impl CompiledSensitivityDocument {
+    pub fn compile(document: &ModelDocument, parameters: &[String]) -> Result<Arc<Self>, Error> {
+        let SensitivitySource {
+            primal,
+            definition,
+            outputs,
+            expanded,
+        } = sensitivity_source(document, parameters)?;
         Ok(Arc::new(Self {
-            forward: UnitCompiledForwardSensitivity::compile(&definition, parameters)?,
-            readouts: UnitCompiledSensitivityReadouts::compile(&definition, parameters, &outputs)?,
+            forward: UnitCompiledForwardSensitivity::compile_mode(
+                &definition,
+                parameters,
+                expanded,
+            )?,
+            readouts: UnitCompiledSensitivityReadouts::compile_mode(
+                &definition,
+                parameters,
+                &outputs,
+                expanded,
+            )?,
             binding_units: definition.bindings.iter().map(|b| b.unit).collect(),
             primal,
         }))

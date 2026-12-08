@@ -15,9 +15,11 @@ fit_observation_data_frame(model, fitted)
 \value{\code{fit_parameter_data_frame} returns ID, PARAMETER, ESTIMATE, UNIT,
 STATUS and OBJECTIVE columns. Pooled fits have a missing ID because estimates
 are shared. \code{fit_observation_data_frame} returns ID, SOURCE_ROW, RESULT_ROW,
-TIME, SIDE, OUTPUT, DV, DV_UNIT, PRED, PRED_UNIT and RESID. RESID is missing when
-DV and PRED use different units; the package never subtracts incompatible
-values. Row order matches the source observations within each subject.}
+TIME, SIDE, OUTPUT, DV, DV_UNIT, PRED, PRED_UNIT and RESID. RESID is observed
+minus predicted in PRED_UNIT, after converting DV when the units are compatible.
+RESID is missing when conversion is unavailable or either value is missing.
+DV and PRED retain their original values and units. Row order matches the
+source observations within each subject.}
 \details{Prediction replay runs one simulation per subject on demand, using the
 fitted parameters and the original request. It requires every fit to have
 \code{status == "converged"}. Original subject-specific execution results remain

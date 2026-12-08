@@ -1,5 +1,59 @@
 # Changelog
 
+## 0.2.0
+
+- JSON models can declare one-dimensional or tensor `spatial` fields on
+  planar, cylindrical, spherical, Cartesian and categorical axes, with
+  diffusion, upwind or limited advection, categorical transfer and exchange
+  with scalar states. Spatial models use the standard dosing and sampling
+  request; smooth spatial models support forward sensitivities and fitting.
+  The CLI `validate` command and Python `CompiledModel.spatial_layout` report
+  the field layout; for spatial models `validate` also reports
+  `compiled_states`. Planar, cylindrical and spherical axes combine only with
+  categorical axes in a tensor mesh, and a radial axis starting at zero radius
+  needs a `no_flux` lower boundary.
+- JSON models can declare `root_events`: a one-shot reset or bolus when an
+  output crosses a threshold in a declared `direction` (`rising`, `falling` or
+  `either`). A scheduled dose, reset or covariate step that moves the output
+  across the threshold queues the event for that boundary. The action runs
+  after the scheduled changes, even if a later change at the same time
+  reverses the crossing. Root events require
+  `diffsol_bdf` with local error control and cannot be combined with
+  `dose_history`, `dose_switches` or a bolus target with `dosing.lag`.
+- `qspquest adjoint` and Python `adjoint()` return the gradient of a weighted
+  sum of sampled outputs for smooth runs without doses, resets, covariate
+  changes, root events, checkpoints or trajectory invariants
+  (`qspquest.adjoint/v0.1` request and result schemas). Built-in `linear_pk`
+  models declare nonnegativity invariants.
+- Event-time sensitivities report derivative units as `(output unit)/(parameter
+  unit)`, matching forward sensitivities. Numerical event derivatives are
+  rejected when one-sided differences disagree (a cusp) or when the perturbation
+  reorders events or moves an event across an observation.
+- Forward sensitivities accept conditionals whose condition does not depend on
+  the differentiated parameters or states, provided each branch is smooth.
+- Models may have up to 4,096 dynamical states. Models with 64 or more states
+  and a known Jacobian pattern use the sparse linear solver.
+- Run plans with root events report `result_rows` and `driver_rows` as upper
+  bounds, reserving two rows per declared event.
+- MCP readout requests on the public HTTP profile return readouts and requested
+  values with a summary-only trajectory instead of failing the response budget.
+  Unknown names suggest the closest valid name, and `fit_individual` warns when
+  there are fewer observations than fitted parameters without priors.
+- New tutorials cover spatial diffusion, radial tissue exposure, spatial
+  exchange and fitting, root events and adjoints, population bridging and
+  exposure matching across regimens.
+
+## 0.1.2
+
+- R adds `run_request()`, `bolus_dose()`, and `individual_fit_request()` to
+  build simulation and fit requests with explicit units and numerical defaults.
+- The R vignette walks through a bolus simulation, a fit to synthetic CSV
+  concentrations, and an observed-versus-predicted plot.
+- R preserves extra NONMEM-style columns as source metadata and reports
+  observation residuals in prediction units after compatible unit conversion.
+  Lowercase spellings of record columns and unapplied columns such as DUR and
+  DVID are rejected rather than ignored.
+
 ## 0.1.1
 
 - QSPQuest has one SAEM engine. `saem` fit requests and the analysis

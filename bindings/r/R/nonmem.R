@@ -7,9 +7,19 @@ nonmem_requests <- function(data, template, compartments, time_unit, amount_unit
     fail("data must be a nonempty data frame with unique column names")
   required <- c("ID", "TIME", "EVID")
   if (!all(required %in% names(data))) fail("ID, TIME and EVID are required")
-  allowed <- c(required, "DV", "MDV", "AMT", "CMT", "RATE", "ADDL", "II", "SS")
-  if (length(setdiff(names(data), allowed)))
-    fail("unsupported columns: explicitly remove or map covariate/censoring columns before conversion")
+  # Other columns stay as source metadata. A misspelled record column or an
+  # unimplemented dosing, endpoint or censoring column would otherwise be
+  # ignored and change the requests silently.
+  records <- c(required, "DV", "MDV", "AMT", "CMT", "RATE", "ADDL", "II", "SS")
+  upper <- toupper(names(data))
+  variants <- names(data)[upper %in% records & !names(data) %in% records]
+  if (length(variants))
+    fail(paste("record columns must use uppercase NONMEM names:",
+               paste(variants, collapse = ", ")))
+  unsupported <- names(data)[upper %in% c("DUR", "TINF", "DVID", "YTYPE", "LIMIT", "LLOQ")]
+  if (length(unsupported))
+    fail(paste("unsupported record columns:", paste(unsupported, collapse = ", "),
+               "- remove or rename them after deciding how their information belongs in the model"))
   if (!scalar_text(time_unit) || !scalar_text(amount_unit) ||
       (!is.null(rate_unit) && !scalar_text(rate_unit))) fail("units must be explicit nonempty strings")
   if (!scalar_text(observation_side) || !observation_side %in% c("pre", "post"))
@@ -38,6 +48,13 @@ nonmem_requests <- function(data, template, compartments, time_unit, amount_unit
   if (any(!evid %in% c(0, 1))) fail("only EVID 0 observations and EVID 1 doses are supported")
   mdv <- number("MDV", 0)
   if (any(!mdv %in% c(0, 1))) fail("MDV must be 0 or 1")
+  included <- evid == 0 & mdv == 0
+  for (column in names(data)[upper %in% c("CENS", "BLQ", "BLOQ", "BQL")]) {
+    flags <- data[[column]][included]
+    inactive <- tolower(trimws(as.character(flags))) %in% c("", "0", "false", "f")
+    if (any(!is.na(flags) & !inactive))
+      fail(paste("censored observations are not supported by this adapter:", column))
+  }
   amt <- number("AMT", 0); rate <- number("RATE", 0)
   addl <- number("ADDL", 0); ii <- number("II", 0); ss <- number("SS", 0)
   if (any(ss != 0)) fail("SS records are not supported")
@@ -49,12 +66,14 @@ nonmem_requests <- function(data, template, compartments, time_unit, amount_unit
     fail("observation rows cannot carry dose fields")
   if (any(ii[dose & addl == 0] != 0)) fail("II without ADDL is unsupported")
   if (any(rate > 0) && is.null(rate_unit)) fail("positive RATE requires an explicit rate_unit")
-  if (any(dose) && (is.null(data$CMT) || anyNA(data$CMT[dose]) ||
-      any(!as.character(data$CMT[dose]) %in% names(compartments)))) fail("every dose CMT needs an explicit target mapping")
-  if (!is.null(data$DV) && !is.numeric(data$DV)) fail("DV must be numeric when supplied")
+  cmt <- data[["CMT"]]
+  dv <- data[["DV"]]
+  if (any(dose) && (is.null(cmt) || anyNA(cmt[dose]) ||
+      any(!as.character(cmt[dose]) %in% names(compartments)))) fail("every dose CMT needs an explicit target mapping")
+  if (!is.null(dv) && !is.numeric(dv)) fail("DV must be numeric when supplied")
   q <- function(value, unit) list(value = unname(value), unit = unit)
   subjects <- lapply(unique(ids), function(id) {
-    rows <- which(ids == id); observed <- rows[evid[rows] == 0 & mdv[rows] == 0]
+    rows <- which(ids == id); observed <- rows[included[rows]]
     if (!length(observed)) fail(paste("subject", id, "has no requested observation rows"))
     request <- template
     request$regimen$samples <- list()
@@ -63,7 +82,7 @@ nonmem_requests <- function(data, template, compartments, time_unit, amount_unit
     request$regimen$administrations <- lapply(rows[dose[rows]], function(i) {
       delivery <- if (rate[i] == 0) list(kind = "bolus") else
         list(kind = "infusion", span = list(kind = "rate", rate = q(rate[i], rate_unit)))
-      administration <- list(target = unname(compartments[as.character(data$CMT[i])]),
+      administration <- list(target = unname(compartments[as.character(cmt[i])]),
         time = q(times[i], time_unit), amount = q(amt[i], amount_unit), delivery = delivery,
         bioavailability = 1)
       if (addl[i] > 0) administration[["repeat"]] <- list(interval = q(ii[i], time_unit), additional = addl[i])

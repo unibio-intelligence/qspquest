@@ -280,12 +280,29 @@ impl Budget {
     }
     /// Charge one native call, including calls that fail, then execute it.
     pub fn run(&self, model: &Arc<CompiledDocument>, request: &Value) -> Result<RunOutput> {
+        let request = self.typed_run(request)?;
+        Self::run_output(model.execute(&request)?)
+    }
+
+    pub fn run_traced(
+        &self,
+        model: &Arc<CompiledDocument>,
+        request: &Value,
+    ) -> Result<(RunOutput, Vec<crate::document::EventMark>)> {
+        let request = self.typed_run(request)?;
+        let (result, marks) = model.execute_with_event_marks(&request)?;
+        Ok((Self::run_output(result)?, marks))
+    }
+
+    fn typed_run(&self, request: &Value) -> Result<qspquest_core::run::RunRequest> {
         self.charge()?;
-        let request: qspquest_core::run::RunRequest = serde_json::from_value(request.clone())
-            .map_err(|e| AnalysisError::new("invalid_input", e.to_string()))?;
-        let result = model.execute(&request)?;
-        let value = serde_json::to_value(&result)
-            .map_err(|e| AnalysisError::new("internal", e.to_string()))?;
+        serde_json::from_value(request.clone())
+            .map_err(|error| AnalysisError::new("invalid_input", error.to_string()))
+    }
+
+    fn run_output(result: qspquest_core::run::RunResult) -> Result<RunOutput> {
+        let value = serde_json::to_value(result)
+            .map_err(|error| AnalysisError::new("internal", error.to_string()))?;
         RunOutput::from_value(&value)
     }
 }
@@ -341,28 +358,42 @@ pub fn parameter_specs(parameters: &Value) -> Result<Vec<Spec>> {
             None => None,
             Some(path) => {
                 let Some(path) = path.as_array() else {
-                    return fail("event parameter paths must select an administration quantity");
-                };
-                if path.len() < 4
-                    || path[0] != json!("regimen")
-                    || path[1] != json!("administrations")
-                {
-                    return fail("event parameter paths must select an administration quantity");
-                }
-                if path[2].as_u64().is_none() {
-                    return fail("event parameter path requires an administration index");
-                }
-                let tail: Vec<&str> = path[3..].iter().filter_map(Value::as_str).collect();
-                let allowed: [&[&str]; 4] = [
-                    &["time"],
-                    &["lag"],
-                    &["delivery", "span", "duration"],
-                    &["repeat", "interval"],
-                ];
-                if tail.len() != path.len() - 3 || !allowed.iter().any(|a| *a == tail.as_slice()) {
                     return fail(
-                        "only administration time, lag, duration or repeat interval may be fitted",
+                        "parameter path must select an initial state or a scheduled event quantity",
                     );
+                };
+                let initial_state = path.len() == 2
+                    && path[0] == json!("initial_states")
+                    && path[1].as_str().is_some_and(|name| !name.is_empty());
+                if !initial_state {
+                    if path.len() < 4 || path[0] != json!("regimen") || path[2].as_u64().is_none() {
+                        return fail("parameter path must select an initial state or a scheduled event quantity");
+                    }
+                    let valid = match path[1].as_str() {
+                        Some("administrations") => {
+                            const ADMINISTRATION: &[&[&str]] = &[
+                                &["amount"],
+                                &["time"],
+                                &["lag"],
+                                &["delivery", "span", "duration"],
+                                &["repeat", "interval"],
+                            ];
+                            ADMINISTRATION.iter().any(|tail| {
+                                tail.len() == path.len() - 3
+                                    && tail
+                                        .iter()
+                                        .zip(&path[3..])
+                                        .all(|(key, value)| value == *key)
+                            })
+                        }
+                        Some("resets" | "covariate_changes") => {
+                            path.len() == 4 && matches!(path[3].as_str(), Some("time" | "value"))
+                        }
+                        _ => false,
+                    };
+                    if !valid {
+                        return fail("select an administration amount, time, lag, duration or repeat interval, or a reset or covariate-change time or value");
+                    }
                 }
                 Some(path.clone())
             }
@@ -411,6 +442,18 @@ pub fn bind(run: &Value, items: &[(&Spec, f64)]) -> Result<Value> {
                     }
                     None => return fail("run parameters must be an object"),
                 }
+            }
+            Some(path) if path[0] == json!("initial_states") => {
+                let initial = result
+                    .as_object_mut()
+                    .expect("object")
+                    .entry("initial_states")
+                    .or_insert_with(|| json!({}));
+                let Some(map) = initial.as_object_mut() else {
+                    return fail("run initial_states must be an object");
+                };
+                let name = path[1].as_str().expect("initial-state selector validated");
+                map.insert(name.to_string(), quantity);
             }
             Some(path) => {
                 let missing = || {

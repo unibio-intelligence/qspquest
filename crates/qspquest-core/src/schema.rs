@@ -92,6 +92,14 @@ pub fn documents() -> Vec<(&'static str, Value)> {
         serde_json::to_value(schemars::schema_for!(crate::run::SensitivityResult)).unwrap(),
     ));
     documents.push((
+        "adjoint-request.schema.json",
+        serde_json::to_value(schemars::schema_for!(crate::run::AdjointRequest)).unwrap(),
+    ));
+    documents.push((
+        "adjoint-result.schema.json",
+        serde_json::to_value(schemars::schema_for!(crate::run::AdjointResult)).unwrap(),
+    ));
+    documents.push((
         "sensitivity-plan.schema.json",
         serde_json::to_value(schemars::schema_for!(crate::planning::SensitivityPlan)).unwrap(),
     ));

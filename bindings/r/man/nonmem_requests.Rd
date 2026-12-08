@@ -11,7 +11,10 @@ simulate_data(model, dataset)
 }
 \arguments{
 \item{data}{A nonempty data frame with ID, TIME and EVID. Optional columns are DV,
-MDV, AMT, CMT, RATE, ADDL, II and SS. Additional columns are rejected.}
+MDV, AMT, CMT, RATE, ADDL, II and SS, written in uppercase. Additional
+columns such as WT are preserved in the source data and do not enter model
+requests. Lowercase or mixed-case spellings of the record columns, and DUR,
+TINF, DVID, YTYPE, LIMIT and LLOQ columns, are rejected.}
 \item{template}{A versioned run request as a list or JSON string. Its regimen
 administrations, resets, covariate changes, checkpoints, samples and observations
 must be empty. It supplies start/end, parameters, static covariates, solver,
@@ -37,7 +40,10 @@ must have an observation. Duplicate and unsorted observations retain their order
 Negative RATE, nonzero SS, EVID 2/3/4 and dose fields on observations are rejected.
 The engine checks unit compatibility, model targets and the template horizon;
 conversion never extends the horizon. Subjects execute sequentially.
-This is not a general NONMEM importer; covariates and censoring are not inferred.}
+Supply model covariates through the template. Included observations flagged
+by a CENS, BLQ, BLOQ or BQL column are rejected because this adapter uses
+uncensored observations. Infusion duration columns, endpoint identifiers and
+censoring limits are rejected because the adapter does not apply them.}
 \examples{
 request <- list(schema = "qspquest.run/v0.1", solver = "diffsol_bdf",
   budgets = list(solver_callbacks = 100000, events = 100, output_values = 1000),

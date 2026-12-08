@@ -227,12 +227,14 @@ pub fn parse(source: &str) -> Result<ParsedModel, Diagnostic> {
         definitions: vec![],
         states: vec![],
         outputs: vec![],
+        root_events: vec![],
         requirements: Requirements::default(),
         invariants: vec![],
         switches: vec![],
         dose_history: vec![],
         dose_switches: vec![],
         linear_pk: None,
+        spatial: None,
     };
     let mut locations = BTreeMap::new();
     let mut blocks = BTreeSet::new();
@@ -1072,6 +1074,24 @@ pub fn parse(source: &str) -> Result<ParsedModel, Diagnostic> {
     })
 }
 pub fn format(document: &ModelDocument) -> Result<String, Diagnostic> {
+    if !document.root_events.is_empty() {
+        return Err(Diagnostic::new(
+            1,
+            1,
+            "unsupported",
+            "root event declarations require JSON",
+            "use a JSON model document",
+        ));
+    }
+    if document.spatial.is_some() {
+        return Err(Diagnostic::new(
+            1,
+            1,
+            "unsupported",
+            "spatial declarations require JSON",
+            "Keep the model in its JSON form.",
+        ));
+    }
     CompiledDocument::compile(document).map_err(|e| {
         Diagnostic::new(
             1,

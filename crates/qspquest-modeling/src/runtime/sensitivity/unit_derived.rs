@@ -18,6 +18,15 @@ pub fn resolve_unit_bindings(
     derived: &[UnitDerivedBinding],
     readouts: &[UnitSensitivityReadout],
 ) -> Result<(UnitModelDefinition, Vec<UnitSensitivityReadout>), Error> {
+    resolve_unit_bindings_mode(definition, derived, readouts, false)
+}
+
+pub(crate) fn resolve_unit_bindings_mode(
+    definition: &UnitModelDefinition,
+    derived: &[UnitDerivedBinding],
+    readouts: &[UnitSensitivityReadout],
+    expanded_mode: bool,
+) -> Result<(UnitModelDefinition, Vec<UnitSensitivityReadout>), Error> {
     if readouts.len() > 1024 || definition.bindings.len().saturating_add(derived.len()) > 4096 {
         return Err(invalid("too many derived bindings or sensitivity readouts"));
     }
@@ -41,7 +50,7 @@ pub fn resolve_unit_bindings(
             unit: b.unit,
             bounds: None,
         }));
-    UnitCompiledModel::compile(&source)?;
+    UnitCompiledModel::compile_mode(&source, expanded_mode)?;
     let mut symbols = source
         .bindings
         .iter()
@@ -83,8 +92,9 @@ pub fn resolve_unit_bindings(
             state.unit.divide(source.time_unit)?,
         ));
     }
+    let context = crate::compile::units::CompileContext::new(&symbols)?;
     for r in readouts {
-        crate::compile::units::normalize(&r.expression, &symbols, r.unit)?;
+        context.normalize(&r.expression, r.unit, expanded_mode)?;
     }
     let resolver = ResolvedBindings::new_unit_checked(&base, &raw)?;
     let raw_model = ModelDefinition {
@@ -130,6 +140,6 @@ pub fn resolve_unit_bindings(
             unit: r.unit,
         })
         .collect();
-    UnitCompiledModel::compile(&result)?;
+    UnitCompiledModel::compile_mode(&result, expanded_mode)?;
     Ok((result, readouts))
 }

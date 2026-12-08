@@ -152,6 +152,10 @@ impl PythonModel {
     ) -> PyResult<String> {
         run_analysis(py, Some(self.inner.clone()), operation, arguments, control)
     }
+    fn spatial_layout_json(&self) -> PyResult<String> {
+        serde_json::to_string(&self.inner.spatial_layout())
+            .map_err(|error| NativeError::new_err(invalid(error).to_string()))
+    }
     #[getter]
     fn model_content_hash(&self) -> String {
         self.inner.model_content_hash().into()
@@ -567,9 +571,36 @@ fn run_analysis(
 fn analysis_record_json(py: Python<'_>, operation: String, arguments: String) -> PyResult<String> {
     run_analysis(py, None, operation, arguments, None)
 }
+#[pyfunction]
+fn adjoint_json(py: Python<'_>, source: String, request: String) -> PyResult<String> {
+    detached(py, move || {
+        let json = source.trim_start().starts_with('{');
+        let limit = if json {
+            qspquest_modeling::document::MODEL_DOCUMENT_BYTE_LIMIT
+        } else {
+            1_000_000
+        };
+        if request.len() > 1_000_000 || source.len() > limit {
+            return Err(invalid("model or adjoint request exceeds input size limit"));
+        }
+        let document = if json {
+            serde_json::from_str(&source).map_err(invalid)?
+        } else {
+            qspquest_modeling::language::parse(&source)
+                .map_err(diagnostic)?
+                .document
+        };
+        let request = serde_json::from_str(&request).map_err(invalid)?;
+        let result = qspquest_modeling::document::adjoint::execute(&document, &request)
+            .map_err(scientific)?;
+        serde_json::to_string(&result).map_err(invalid)
+    })
+}
+
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<CancelToken>()?;
+    m.add_function(wrap_pyfunction!(adjoint_json, m)?)?;
     m.add_function(wrap_pyfunction!(analysis_record_json, m)?)?;
     m.add_class::<PythonModel>()?;
     m.add_class::<PythonSensitivities>()?;

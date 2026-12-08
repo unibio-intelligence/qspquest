@@ -1,0 +1,49 @@
+{
+  "schema": "qspquest.run/v0.1",
+  "solver": "diffsol_bdf",
+  "budgets": {
+    "solver_callbacks": 1000000,
+    "events": 100,
+    "output_values": 10000
+  },
+  "regimen": {
+    "end": {
+      "value": 2,
+      "unit": "h"
+    },
+    "samples": [],
+    "administrations": [],
+    "observations": [
+      {
+        "time": {
+          "value": 0.25,
+          "unit": "h"
+        },
+        "side": "post"
+      },
+      {
+        "time": {
+          "value": 0.5,
+          "unit": "h"
+        },
+        "side": "post"
+      },
+      {
+        "time": {
+          "value": 1,
+          "unit": "h"
+        },
+        "side": "post"
+      },
+      {
+        "time": {
+          "value": 2,
+          "unit": "h"
+        },
+        "side": "post"
+      }
+    ],
+    "rtol": 1e-09,
+    "atol": 1e-12
+  }
+}

@@ -1,21 +1,29 @@
 # First QSPQuest calculation in R
 
 This tutorial simulates first-order decay with explicit units and fits synthetic
-count data. It uses no network service or model-library download.
+count data. It uses no network service or model-library download. For a dose,
+CSV-based fit and observed-versus-predicted plot, open the vignette installed
+with the package using
+`vignette("dose-simulation-and-fitting", package = "qspquest")`.
 
-This source package supports Linux and macOS. Install R, its compatible C
-compiler, Cargo and rustc 1.89 or newer. The source
-archive includes the locked Rust dependencies; installation compiles them with
-at most two jobs and requires no network access once `jsonlite` 2.0.0 or newer
-is installed. Older versions can round numeric request values.
+This source package supports Linux and macOS. For source installation, install
+R, its compatible C compiler, Cargo and rustc 1.89 or newer. The offline CRAN
+archive bundles the locked Rust dependencies and compiles them with at most two
+jobs. Install `jsonlite` 2.0.0 or newer to preserve numeric request precision.
+
+If you need to install this version, run the following from the directory
+containing `qspquest_0.1.2.tar.gz`.
 
 ```r
-install.packages("qspquest")
-# Or, from a downloaded source archive:
-# install.packages("jsonlite")
-# install.packages("qspquest_0.1.1.tar.gz", repos = NULL, type = "source")
+install.packages("jsonlite", repos = "https://cloud.r-project.org")
+install.packages("qspquest_0.1.2.tar.gz", repos = NULL, type = "source")
+```
+
+With QSPQuest 0.1.2 installed, run:
+
+```r
 library(qspquest)
-source(system.file("doc", "quickstart.R", package = "qspquest"))
+source(system.file("doc", "quickstart.R", package = "qspquest", mustWork = TRUE))
 ```
 
 The complete runnable example is installed as `doc/quickstart.R`. It prints four

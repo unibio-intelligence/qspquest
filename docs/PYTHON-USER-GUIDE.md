@@ -5,7 +5,7 @@ synthetic observations using QSPQuest's native Python binding. The examples
 run locally and require no Ubi account or simulation service. All parameter
 values and data in this guide are synthetic.
 
-This guide uses the 0.1.1 API and CPython 3.10+. Follow the
+This guide uses the 0.2.0 API and CPython 3.10+. Follow the
 [installation guide](installation.md), then run the Python blocks in order.
 The [example script](examples/python_quickstart.py) runs the same workflow
 without plotting dependencies. Check fit status and model assumptions before
@@ -39,7 +39,7 @@ Follow [installation](installation.md#python), then check the active binding:
 python -c "import qspquest; print(qspquest.__version__)"
 ```
 
-Expected version: `0.1.1`. For Jupyter, select the same environment's kernel.
+Expected version: `0.2.0`. For Jupyter, select the same environment's kernel.
 
 ## Quickstart
 

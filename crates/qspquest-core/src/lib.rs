@@ -17,6 +17,7 @@ pub mod run;
 pub mod scan;
 #[cfg(feature = "schema")]
 pub mod schema;
+pub mod spatial;
 pub mod units;
 use serde::{Deserialize, Serialize};
 

@@ -1,0 +1,63 @@
+{
+  "schema": "qspquest.adjoint/v0.1",
+  "run": {
+    "schema": "qspquest.run/v0.1",
+    "solver": "diffsol_bdf",
+    "budgets": {
+      "solver_callbacks": 60000,
+      "events": 4,
+      "output_values": 20000
+    },
+    "regimen": {
+      "end": {
+        "value": 2,
+        "unit": "h"
+      },
+      "samples": [],
+      "administrations": [],
+      "rtol": 1e-10,
+      "atol": 1e-11
+    }
+  },
+  "with_respect_to": [
+    "rate",
+    "initial",
+    "volume"
+  ],
+  "objective_unit": "mg.h/L",
+  "terms": [
+    {
+      "output": "concentration",
+      "time": {
+        "value": 0,
+        "unit": "h"
+      },
+      "weight": {
+        "value": 1,
+        "unit": "h"
+      }
+    },
+    {
+      "output": "concentration",
+      "time": {
+        "value": 1,
+        "unit": "h"
+      },
+      "weight": {
+        "value": 0.25,
+        "unit": "h"
+      }
+    },
+    {
+      "output": "concentration",
+      "time": {
+        "value": 2,
+        "unit": "h"
+      },
+      "weight": {
+        "value": 0.5,
+        "unit": "h"
+      }
+    }
+  ]
+}

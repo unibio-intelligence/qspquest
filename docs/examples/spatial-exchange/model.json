@@ -1,0 +1,213 @@
+{
+  "schema": "qspquest.model/v0.1",
+  "model_id": "synthetic_spatial_exchange",
+  "time_unit": "h",
+  "description": "Diffusion and vascular exchange along a synthetic tissue segment",
+  "states": [],
+  "outputs": [],
+  "parameters": [
+    {
+      "name": "exchange_rate",
+      "default": {
+        "value": 1.9,
+        "unit": "1/h"
+      },
+      "bounds": [
+        {
+          "value": 0.1,
+          "unit": "1/h"
+        },
+        {
+          "value": 4,
+          "unit": "1/h"
+        }
+      ],
+      "transform": "identity",
+      "fixed": false,
+      "description": "Vascular to interstitial transfer rate"
+    }
+  ],
+  "spatial": {
+    "axes": [
+      {
+        "kind": "continuous",
+        "axis": {
+          "name": "x",
+          "lower": {
+            "value": 0,
+            "unit": "m"
+          },
+          "upper": {
+            "value": 1,
+            "unit": "m"
+          },
+          "cells": 2,
+          "geometry": {
+            "kind": "cartesian"
+          }
+        }
+      },
+      {
+        "kind": "categorical",
+        "name": "space",
+        "categories": [
+          {
+            "name": "vascular",
+            "measure": {
+              "value": 1,
+              "unit": "L"
+            }
+          },
+          {
+            "name": "interstitial",
+            "measure": {
+              "value": 2,
+              "unit": "L"
+            }
+          }
+        ]
+      }
+    ],
+    "fields": [
+      {
+        "name": "drug",
+        "unit": "mg/(L.m)",
+        "initial": {
+          "kind": "conditional",
+          "arguments": [
+            {
+              "kind": "compare",
+              "operator": "eq",
+              "arguments": [
+                {
+                  "kind": "symbol",
+                  "name": "space"
+                },
+                {
+                  "kind": "quantity",
+                  "quantity": {
+                    "value": 0,
+                    "unit": "1"
+                  }
+                }
+              ]
+            },
+            {
+              "kind": "binary",
+              "operator": "add",
+              "arguments": [
+                {
+                  "kind": "quantity",
+                  "quantity": {
+                    "value": 1,
+                    "unit": "mg/(L.m)"
+                  }
+                },
+                {
+                  "kind": "binary",
+                  "operator": "multiply",
+                  "arguments": [
+                    {
+                      "kind": "quantity",
+                      "quantity": {
+                        "value": 0.25,
+                        "unit": "mg/(L.m)"
+                      }
+                    },
+                    {
+                      "kind": "call",
+                      "name": "cos",
+                      "arguments": [
+                        {
+                          "kind": "binary",
+                          "operator": "multiply",
+                          "arguments": [
+                            {
+                              "kind": "quantity",
+                              "quantity": {
+                                "value": 3.141592653589793,
+                                "unit": "1/m"
+                              }
+                            },
+                            {
+                              "kind": "symbol",
+                              "name": "x"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "quantity",
+              "quantity": {
+                "value": 0,
+                "unit": "mg/(L.m)"
+              }
+            }
+          ]
+        },
+        "reaction": {
+          "kind": "quantity",
+          "quantity": {
+            "value": 0,
+            "unit": "mg/(L.m.h)"
+          }
+        },
+        "sample": true,
+        "total_unit": "mg",
+        "account": true,
+        "dose_unit": "mg",
+        "operators": {
+          "x": {
+            "kind": "continuous",
+            "diffusivity": {
+              "kind": "quantity",
+              "quantity": {
+                "value": 0.4,
+                "unit": "m2/h"
+              }
+            }
+          },
+          "space": {
+            "kind": "categorical",
+            "transfers": [
+              {
+                "from": "vascular",
+                "to": "interstitial",
+                "rate": {
+                  "kind": "parameter",
+                  "name": "exchange_rate"
+                }
+              },
+              {
+                "from": "interstitial",
+                "to": "vascular",
+                "rate": {
+                  "kind": "quantity",
+                  "quantity": {
+                    "value": 1,
+                    "unit": "1/h"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "reductions": [
+      {
+        "name": "vascular_amount",
+        "field": "drug",
+        "unit": "mg",
+        "select": {
+          "space": "vascular"
+        }
+      }
+    ]
+  }
+}

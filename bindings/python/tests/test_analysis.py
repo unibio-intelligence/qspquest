@@ -170,7 +170,7 @@ def test_discontinuous_event_derivative_rejected():
             "path": ["regimen", "administrations", 0, "time"],
         }
     }
-    with pytest.raises(QSPQuestError, match="discontinuous|observation grid"):
+    with pytest.raises(QSPQuestError, match="crosses an observation"):
         m.event_sensitivities(run, specs)
 
 

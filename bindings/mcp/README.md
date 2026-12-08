@@ -44,7 +44,9 @@ the helper's defaults. `managed` needs its deployment configuration.
 
 The container image includes `sandbox,widget` by default. For a native image
 without them, build with `docker build -f bindings/mcp/Dockerfile --target public
---build-arg MCP_FEATURES= -t qspquest-mcp:native .`
+--build-arg MCP_FEATURES= -t qspquest-mcp:native .` and run it over stdio with
+`--profile local`. Without `sandbox`, its default HTTP listener refuses
+simulations and fits with `sandbox_unavailable`.
 
 ### Use a local library
 

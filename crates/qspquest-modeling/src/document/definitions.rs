@@ -80,7 +80,7 @@ fn ready(expr: &Expr, names: &BTreeSet<&str>, done: &BTreeMap<String, Expr>) -> 
 }
 pub(super) struct Expanded {
     aliases: BTreeMap<String, Expr>,
-    source_symbols: Vec<Symbol>,
+    source_symbols: SymbolTable,
     total: usize,
 }
 impl Expanded {
@@ -102,17 +102,18 @@ impl Expanded {
         }));
         let mut out = Self {
             aliases: BTreeMap::new(),
-            source_symbols,
+            source_symbols: SymbolTable::new(&source_symbols)?,
             total: 0,
         };
         for d in definitions {
-            Program::check_unit_shape(&d.expression, &SymbolTable::new(&out.source_symbols)?, 256)
+            Program::check_unit_shape(&d.expression, &out.source_symbols, 256)
                 .map_err(|e| contextual(e, &format!("definitions.{}", d.name)))?;
         }
         let names = definitions
             .iter()
             .map(|d| d.name.as_str())
             .collect::<BTreeSet<_>>();
+        let validation = crate::compile::units::CompileContext::new(&validation_symbols)?;
         let mut pending = definitions.iter().collect::<Vec<_>>();
         while !pending.is_empty() {
             let index = pending
@@ -123,7 +124,8 @@ impl Expanded {
                 })?;
             let d = pending.remove(index);
             let expr = out.expand(&d.expression, &format!("definitions.{}", d.name))?;
-            let inferred = crate::compile::units::infer_expanded(&expr, &validation_symbols)
+            let inferred = validation
+                .infer(&expr, true)
                 .map_err(|e| contextual(e, &format!("definitions.{}", d.name)))?;
             if let Some(code) = &d.unit {
                 inferred
@@ -135,7 +137,7 @@ impl Expanded {
         Ok(out)
     }
     pub fn expand(&mut self, expr: &Expr, path: &str) -> Result<Expr, Error> {
-        Program::check_unit_shape(expr, &SymbolTable::new(&self.source_symbols)?, 256)
+        Program::check_unit_shape(expr, &self.source_symbols, 256)
             .map_err(|e| contextual(e, path))?;
         let mut nodes = 0;
         let expr = copy(expr, &self.aliases, 1, &mut nodes).map_err(|e| contextual(e, path))?;

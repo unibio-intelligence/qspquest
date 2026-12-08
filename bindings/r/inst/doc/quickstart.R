@@ -10,13 +10,8 @@ source_text <- paste(
   "  remaining = amount [mg]", "end", sep = "\n")
 model <- compile_model(source_text)
 quantity <- function(value, unit) list(value = value, unit = unit)
-request <- list(
-  schema = "qspquest.run/v0.1", solver = "diffsol_bdf",
-  budgets = list(solver_callbacks = 100000L, events = 100L,
-                 output_values = 1000L),
-  regimen = list(end = quantity(24, "h"),
-    samples = lapply(c(0, 6, 12, 24), quantity, unit = "h"),
-    administrations = list(), rtol = 1e-9, atol = 1e-11))
+request <- run_request(end = 24, time_unit = "h", samples = c(0, 6, 12, 24),
+                       rtol = 1e-9, atol = 1e-11)
 trajectory <- result_data_frame(simulate_model(model, request))
 stopifnot(max(abs(trajectory$VALUE - 6 * exp(-0.1 * trajectory$TIME))) < 1e-6)
 print(trajectory)

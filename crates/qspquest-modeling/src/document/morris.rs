@@ -122,6 +122,11 @@ impl CompiledDocument {
     }
 
     fn prepare_morris(self: &Arc<Self>, request: &MorrisRequest) -> Result<PreparedMorris, Error> {
+        if !self.root_events.is_empty() && request.scan.run.regimen.observations.is_none() {
+            return Err(invalid(
+                "Morris with root events requires explicit regimen observations",
+            ));
+        }
         let d = request.ranges.len();
         let count = request.scan.points.len();
         if d == 0

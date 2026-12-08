@@ -2,7 +2,9 @@
 
 QSPQuest simulates pharmacology models and fits model parameters. Run it locally
 from the command line, Python or R, or connect through WebAssembly or MCP.
-Models declare their equations, units, parameters and dosing events.
+Models declare their equations, units, parameters and dosing events. For
+reaction–diffusion, spatial transport and categorical exchange, start with
+the [spatial modeling tutorials](#spatial-modeling-pdes).
 To use QSPQuest without installing anything, try the hosted service at
 [biologics.unibiointelligence.com](https://biologics.unibiointelligence.com/).
 
@@ -110,6 +112,17 @@ The first build downloads locked dependencies and can take several minutes.
 `simulation.json` contains the same `cp` values as the table above. For
 source builds of the other interfaces, see [installation](docs/installation.md).
 
+## Spatial modeling (PDEs)
+
+Simulate reacting fields on planar, cylindrical, spherical or tensor grids.
+Spatial models support diffusion, upwind and limited transport, categorical
+transfer, and the standard dosing and sampling request. Smooth spatial models
+support forward sensitivities and fitting.
+
+- [Reacting slab](docs/tutorials/spatial-diffusion.md) for a diffusion profile at a held concentration.
+- [Radial tissue exposure](docs/tutorials/radial-tissue-exposure.md) for a dosed plasma compartment coupled to tissue shells.
+- [Spatial exchange and fitting](docs/tutorials/spatial-exchange.md) for continuous and categorical axes, parameter fitting and dose-time sensitivity.
+
 ## Documentation
 
 | Task | Guide |
@@ -117,6 +130,9 @@ source builds of the other interfaces, see [installation](docs/installation.md).
 | Run a model from the library | [Choose a model](https://github.com/unibio-intelligence/qspquest-models) · [Engine setup](docs/site/shared-models.md) |
 | Work in Python or R | [Python](docs/installation.md#python) · [R](docs/R-USER-GUIDE.md#quickstart) |
 | Write equations or fit observations | [Modeling](docs/modeling.md) · [Synthetic fitting](docs/tutorials/oral-pk-analysis.md) · [Published-data fit](docs/tutorials/published-theophylline.md) |
+| Simulate spatial PDEs | [Spatial modeling](#spatial-modeling-pdes) |
+| Trigger an intervention or differentiate a sampled objective | [Root events and adjoints](docs/tutorials/root-events-and-adjoints.md) |
+| Bridge a titration regimen across populations | [Population bridging](docs/tutorials/population-bridging.md) |
 | Use Docker, a browser or MCP | [Docker](docs/site/containers.md) · [WebAssembly](docs/browser.md) · [MCP](bindings/mcp/README.md) |
 
 The [guide index](docs/site/index.md) includes paired-endpoint fitting,

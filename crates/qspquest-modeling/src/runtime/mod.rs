@@ -73,6 +73,8 @@ fn contains(expr: &Expr, name: &str) -> bool {
     matches!(expr,Expr::Symbol{name:n} if n==name)
         || expr.children().iter().any(|e| contains(e, name))
 }
+pub(crate) const MAX_PRIMAL_STATES: usize = 4096;
+
 impl CompiledModel {
     pub(crate) fn binding_storage_values(&self) -> usize {
         2 * self.names.len() + 5 * self.initial.len() + 1 + self.scratch_size
@@ -88,7 +90,7 @@ impl CompiledModel {
     ) -> Result<Arc<Self>, Error> {
         let n = definition.states.len();
         let m = definition.bindings.len();
-        if n == 0 || n > 1024 || m > 4096 {
+        if n == 0 || n > MAX_PRIMAL_STATES || m > 4096 {
             return Err(invalid("model exceeds supported state/binding bounds"));
         }
         let bindings: Vec<_> = definition

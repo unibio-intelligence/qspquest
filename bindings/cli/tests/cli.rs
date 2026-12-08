@@ -593,3 +593,76 @@ fn fit_data_runs_both_discrete_likelihoods_and_rejects_invalid_requests() {
         assert!(error["error"]["code"].is_string());
     }
 }
+#[test]
+fn adjoint_command_matches_analytic_decay_gradient() {
+    let temp = Temp::new();
+    let model = temp.write("decay.qsp", "model adjoint_decay\ntime_unit = h\nparameters\n  cl = 0.3 [L/h]\n  v = 3 [L]\n  a0 = 6 [mg]\nstates\n  central = (a0) [mg]\ndynamics\n  d/dt(central) = -cl / v * central\noutputs\n  cp = central / v [mg/L]\nend\n");
+    let q = |value: f64, unit: &str| serde_json::json!({"value":value,"unit":unit});
+    let request = serde_json::json!({"schema":"qspquest.adjoint/v0.1",
+        "run":{"schema":"qspquest.run/v0.1","solver":"diffsol_bdf",
+            "budgets":{"solver_callbacks":60000,"events":4,"output_values":20000},
+            "regimen":{"end":q(4.0,"h"),"samples":[],"administrations":[],"rtol":1e-10,"atol":1e-11}},
+        "with_respect_to":["cl","v","a0"],"objective_unit":"mg.h/L",
+        "terms":[{"output":"cp","time":q(1.0,"h"),"weight":q(1.0,"h")},
+                 {"output":"cp","time":q(4.0,"h"),"weight":q(0.5,"h")}]});
+    let path = temp.write("adjoint.json", request.to_string());
+    let output = run(&["adjoint".as_ref(), model.as_os_str(), path.as_os_str()]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let result: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    // cp(t) = a0 / v * exp(-cl t / v); the objective is the weighted sum of cp at the term times.
+    let (cl, v, a0, terms) = (0.3, 3.0, 6.0, [(1.0, 1.0), (4.0, 0.5)]);
+    let cp = |t: f64| a0 / v * (-cl * t / v).exp();
+    let sum = |f: &dyn Fn(f64) -> f64| terms.iter().map(|&(t, w)| w * cp(t) * f(t)).sum::<f64>();
+    let expected = [
+        ("objective", sum(&|_| 1.0)),
+        ("cl", sum(&|t| -t / v)),
+        ("v", sum(&|t| (cl * t / v - 1.0) / v)),
+        ("a0", sum(&|_| 1.0 / a0)),
+    ];
+    assert_eq!(result["schema"], "qspquest.adjoint-result/v0.1");
+    assert_eq!(result["objective"]["unit"], "mg.h/L");
+    let gradient = result["gradient"].as_array().unwrap();
+    assert_eq!(
+        gradient.iter().map(|d| &d["parameter"]).collect::<Vec<_>>(),
+        ["cl", "v", "a0"]
+    );
+    let actual = [result["objective"]["value"].as_f64().unwrap()]
+        .into_iter()
+        .chain(
+            gradient
+                .iter()
+                .map(|d| d["derivative"]["value"].as_f64().unwrap()),
+        );
+    for ((name, expected), actual) in expected.into_iter().zip(actual) {
+        assert!(
+            (actual - expected).abs() <= 1e-6 * expected.abs(),
+            "{name}: {actual} vs {expected}"
+        );
+    }
+}
+#[test]
+fn validate_reports_spatial_layout_and_compiled_state_count() {
+    let validate = |path: &str| {
+        let output = run(&["validate".as_ref(), root().join(path).as_os_str()]);
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        serde_json::from_slice::<serde_json::Value>(&output.stdout).unwrap()
+    };
+    let spatial = validate("docs/examples/spatial-diffusion/model.json");
+    assert_eq!(
+        (&spatial["states"], &spatial["compiled_states"]),
+        (&0.into(), &40.into())
+    );
+    let layout = &spatial["spatial_layout"];
+    assert_eq!(layout["faces"].as_array().unwrap().len(), 41);
+    assert_eq!(layout["fields"][0]["columns"].as_array().unwrap().len(), 40);
+    let scalar = validate("conformance/models/synthetic-one-compartment.json");
+    assert!(scalar["compiled_states"].is_null() && scalar["spatial_layout"].is_null());
+}

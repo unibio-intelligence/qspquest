@@ -283,7 +283,12 @@ pub(super) fn lookup<'a>(name: &str, table: &'a Value) -> Option<(String, &'a Va
         .map(|e| (name.to_owned(), e))
 }
 
-fn unknown(kind: &str, name: &str, table: &Value, usable: Option<&BTreeSet<String>>) -> String {
+pub(super) fn unknown(
+    kind: &str,
+    name: &str,
+    table: &Value,
+    usable: Option<&BTreeSet<String>>,
+) -> String {
     let lower = name.to_ascii_lowercase();
     let parts: Vec<&str> = lower.split('_').filter(|p| p.len() > 2).collect();
     // Only names that change a run are worth suggesting; values merely stored with the model are left out.

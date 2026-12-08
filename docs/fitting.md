@@ -10,7 +10,7 @@ The [proportional-normal fitting workflow](tutorials/profiled-proportional-error
 jointly estimates structural parameters and one proportional residual scale per
 output through the command-line interface (CLI), Python, R or Rust interfaces.
 
-QSPQuest 0.1.1 supports the following fit types. All use observations with
+QSPQuest 0.2.0 supports the following fit types. All use observations with
 units and explicit simulation settings.
 
 | Request kind | Supported scope |

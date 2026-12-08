@@ -5,8 +5,11 @@ observations using QSPQuest's R package. The native engine runs locally;
 these examples require no Ubi account, Julia runtime, or simulation service.
 All parameter values and data in this guide are synthetic.
 
-This guide uses the 0.1.1 R API. Install the standalone source archive;
-QSPQuest is not yet published to CRAN or R-universe.
+This guide uses the 0.1.2 R API. The 0.1.2 source archives include the
+`dose-simulation-and-fitting` vignette. Run `browseVignettes("qspquest")`
+to open the bolus simulation, CSV-based fit, and observed-versus-predicted
+plot tutorial from the installed package. Check
+`packageVersion("qspquest")` before using this guide.
 Run the R blocks in order in one session. The complete
 [example script](examples/r_quickstart.R) runs the same workflow and saves its
 outputs. Use the version of this guide that matches the installed source version.
@@ -30,7 +33,7 @@ outputs. Use the version of this guide that matches the installed source version
 ## Install and verify
 
 Installation requires R, a compatible C compiler, Rust 1.89 or newer and Cargo on `PATH`,
-and the standalone R archive `qspquest_0.1.1.tar.gz`. The archive contains its
+and the standalone R archive `qspquest_0.1.2.tar.gz`. The archive contains its
 Rust workspace; no separate QSPQuest source checkout is required.
 Install `jsonlite` 2.0.0 or newer to preserve numeric request precision.
 
@@ -38,7 +41,7 @@ In R or RStudio, from the directory containing the archive:
 
 ```r
 install.packages("jsonlite", repos = "https://cloud.r-project.org")
-install.packages("qspquest_0.1.1.tar.gz", repos = NULL, type = "source")
+install.packages("qspquest_0.1.2.tar.gz", repos = NULL, type = "source")
 ```
 
 Then verify the installation:
@@ -49,7 +52,7 @@ library(jsonlite)
 packageVersion("qspquest")
 ```
 
-Expected version: `0.1.1`. Cargo downloads locked dependencies on first
+Expected version: `0.1.2`. Cargo downloads locked dependencies on first
 installation, so network access is required unless they are already cached.
 The Linux/macOS archive prepared with `scripts/prepare-r-source.py --cran`
 instead bundles those dependency sources and compiles offline with two jobs.
@@ -482,8 +485,13 @@ MDV, AMT, CMT, RATE, ADDL, II, and SS. `EVID = 0`, `MDV = 0` selects a
 measurement; MDV 1 excludes it. `EVID = 1` is a dose with positive AMT and a
 mapped CMT. RATE 0 is bolus; positive RATE requires explicit `rate_unit` and
 describes a finite infusion. ADDL/II expand repeats. Nonzero SS, EVID 2/3/4,
-negative RATE, unknown columns, and dose fields on observation rows fail.
-The converter does not extend the template's time horizon.
+negative RATE, and dose fields on observation rows fail. Record columns must
+use uppercase names; lowercase or mixed-case spellings such as `rate` fail, as
+do DUR, TINF, DVID, YTYPE, LIMIT and LLOQ columns, which the converter does not
+apply. Extra columns such as WT stay in the source data. Supply model
+covariates through the template. Included observations flagged by CENS, BLQ,
+BLOQ or BQL are rejected. The converter does not extend the template's time
+horizon.
 
 ### Prepare individual or pooled fits
 
@@ -517,8 +525,9 @@ zero-based in the native result. Duplicate observations remain separate
 likelihood terms. Included DV values must be finite; set MDV explicitly to
 exclude missing measurements. `fit_observation_data_frame()` replays converged
 fits and incurs an additional simulation per subject. It preserves observation
-sides and reports separate DV/PRED units. `RESID` is `NA` when those units
-differ; the table does not silently convert them for subtraction.
+sides and reports separate DV/PRED units. `RESID` converts DV to the
+prediction unit before subtraction. It is `NA` when conversion is unavailable
+or either value is missing.
 
 ## Fit population data
 
@@ -587,7 +596,9 @@ one-based SOURCE_ROW and zero-based subject, observation and result indices.
 Subject order follows first appearance in the input. FOCEI diagnostics report
 DV, population prediction PRED, individual prediction IPRED, and source rows.
 Subject tables include eta and the corresponding individual parameter.
-Residuals are missing when measurement and prediction units differ.
+RESID and IRES convert DV to the population or individual prediction unit,
+respectively, before subtraction. The original DV and predictions retain their
+units.
 
 Allowing Omega bounds to vary changes this example into variance estimation
 and requires a sufficiently informative cohort. Two random effects, error
@@ -745,9 +756,9 @@ line/column information rather than exact expression spans.
 | Wrong dose-time value | Inspect SIDE and request pre/post explicitly. |
 | Fit uses the wrong row | Convert from one-based R source rows to zero-based native result indices; inspect the adapter mapping. |
 | Data preparation rejects DV | Use explicit MDV for excluded measurements; included values must be finite. |
-| Dataset rejects columns or doses | Supply explicit CMT maps and RATE units; remove unsupported columns only after deciding how their information belongs in the model. |
+| Dataset rejects a column, dose or observation | Use uppercase record column names, check the CMT mappings, infusion RATE units and censoring flags, and remove columns the converter does not apply. |
 | Fit hits limits or parameter bounds | Check identifiability, starting values, scientific bounds and error model before extending budgets. |
-| Residuals are NA | Compare DV/PRED units and missingness; no implicit table-level unit conversion is performed. |
+| Residuals are NA | Check that the DV unit converts to the prediction unit and that both values are present. |
 | SAEM observation table is NULL | Inspect status and native fitted-observation availability; a limited fit need not provide a table. |
 
 ## API reference and further reading

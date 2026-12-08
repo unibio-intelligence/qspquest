@@ -2,6 +2,166 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "additionalProperties": false,
   "definitions": {
+    "Advection": {
+      "additionalProperties": false,
+      "properties": {
+        "inlet_concentration": {
+          "$ref": "#/definitions/Expr"
+        },
+        "scheme": {
+          "$ref": "#/definitions/AdvectionScheme"
+        },
+        "upper_inlet_concentration": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Expr"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Supply an inlet at the upper face to allow negative velocities."
+        },
+        "velocity": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Coefficient"
+            }
+          ],
+          "description": "Positive velocity points toward increasing coordinates."
+        }
+      },
+      "required": [
+        "inlet_concentration",
+        "velocity"
+      ],
+      "type": "object"
+    },
+    "AdvectionScheme": {
+      "enum": [
+        "upwind",
+        "muscl"
+      ],
+      "type": "string"
+    },
+    "Axis": {
+      "additionalProperties": false,
+      "properties": {
+        "cells": {
+          "format": "uint",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "faces": {
+          "description": "All face positions, including both bounds. Omit for a uniform grid.",
+          "items": {
+            "$ref": "#/definitions/Quantity"
+          },
+          "type": "array"
+        },
+        "geometry": {
+          "$ref": "#/definitions/Geometry"
+        },
+        "lower": {
+          "$ref": "#/definitions/Quantity"
+        },
+        "name": {
+          "type": "string"
+        },
+        "upper": {
+          "$ref": "#/definitions/Quantity"
+        }
+      },
+      "required": [
+        "cells",
+        "geometry",
+        "lower",
+        "name",
+        "upper"
+      ],
+      "type": "object"
+    },
+    "AxisOperator": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "advection": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/Advection"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "diffusivity": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/Diffusivity"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "kind": {
+              "enum": [
+                "continuous"
+              ],
+              "type": "string"
+            },
+            "lower": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Boundary"
+                }
+              ],
+              "default": {
+                "kind": "no_flux"
+              }
+            },
+            "upper": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Boundary"
+                }
+              ],
+              "default": {
+                "kind": "no_flux"
+              }
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "enum": [
+                "categorical"
+              ],
+              "type": "string"
+            },
+            "transfers": {
+              "items": {
+                "$ref": "#/definitions/Transfer"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "transfers"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "Binary": {
       "enum": [
         "add",
@@ -19,6 +179,205 @@
         "or"
       ],
       "type": "string"
+    },
+    "Boundary": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "enum": [
+                "no_flux"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Imposed inward flux per face measure, including renewal from a reduction.",
+          "properties": {
+            "density": {
+              "$ref": "#/definitions/Expr"
+            },
+            "kind": {
+              "enum": [
+                "inward_flux"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "density",
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "concentration": {
+              "$ref": "#/definitions/Expr"
+            },
+            "kind": {
+              "enum": [
+                "fixed_concentration"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "concentration",
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "concentration": {
+              "$ref": "#/definitions/Expr"
+            },
+            "kind": {
+              "enum": [
+                "robin"
+              ],
+              "type": "string"
+            },
+            "permeability": {
+              "$ref": "#/definitions/Coefficient"
+            }
+          },
+          "required": [
+            "concentration",
+            "kind",
+            "permeability"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Robin exchange with a scalar amount state at a fixed volume.",
+          "properties": {
+            "compartment": {
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "exchange"
+              ],
+              "type": "string"
+            },
+            "permeability": {
+              "$ref": "#/definitions/Coefficient"
+            },
+            "volume": {
+              "$ref": "#/definitions/Quantity"
+            }
+          },
+          "required": [
+            "compartment",
+            "kind",
+            "permeability",
+            "volume"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Category": {
+      "additionalProperties": false,
+      "properties": {
+        "measure": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Quantity"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "CellDiffusivity": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "enum": [
+                "per_cell"
+              ],
+              "type": "string"
+            },
+            "values": {
+              "items": {
+                "$ref": "#/definitions/Coefficient"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "values"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Coefficient": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "enum": [
+                "quantity"
+              ],
+              "type": "string"
+            },
+            "quantity": {
+              "$ref": "#/definitions/Quantity"
+            }
+          },
+          "required": [
+            "kind",
+            "quantity"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "enum": [
+                "parameter"
+              ],
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "name"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "Compare": {
       "enum": [
@@ -90,6 +449,16 @@
         "infusion"
       ],
       "type": "string"
+    },
+    "Diffusivity": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/Coefficient"
+        },
+        {
+          "$ref": "#/definitions/CellDiffusivity"
+        }
+      ]
     },
     "DoseHistoryBinding": {
       "additionalProperties": false,
@@ -415,6 +784,119 @@
         }
       ]
     },
+    "Field": {
+      "additionalProperties": false,
+      "properties": {
+        "account": {
+          "description": "Emit integrated local reaction and boundary amounts.",
+          "type": "boolean"
+        },
+        "advection": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Advection"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "diffusivity": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Diffusivity"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "dose_unit": {
+          "description": "Enable administrations to individual field cells in this amount unit.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "initial": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Expr"
+            }
+          ],
+          "description": "Cell-average initial expression. Use the axis name for the cell center."
+        },
+        "lower": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Boundary"
+            }
+          ],
+          "default": {
+            "kind": "no_flux"
+          }
+        },
+        "name": {
+          "type": "string"
+        },
+        "operators": {
+          "additionalProperties": {
+            "$ref": "#/definitions/AxisOperator"
+          },
+          "type": "object"
+        },
+        "reaction": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Expr"
+            }
+          ],
+          "description": "Local concentration rate. Field and local definition names refer to this cell."
+        },
+        "sample": {
+          "default": false,
+          "description": "Include a concentration column for each cell.",
+          "type": "boolean"
+        },
+        "storage_fraction": {
+          "default": 1.0,
+          "format": "double",
+          "type": "number"
+        },
+        "total_unit": {
+          "description": "Optionally report the volume-weighted total in this amount unit.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "transport_fraction": {
+          "default": 1.0,
+          "format": "double",
+          "type": "number"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "upper": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Boundary"
+            }
+          ],
+          "default": {
+            "kind": "no_flux"
+          }
+        }
+      },
+      "required": [
+        "initial",
+        "name",
+        "reaction",
+        "unit"
+      ],
+      "type": "object"
+    },
     "FixedSwitch": {
       "additionalProperties": false,
       "description": "A dimensionless phase, zero before its parameter-bound time and one after.",
@@ -462,6 +944,79 @@
         "ifelse"
       ],
       "type": "string"
+    },
+    "Geometry": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The axis contributes its coordinate interval to the product measure.",
+          "properties": {
+            "kind": {
+              "enum": [
+                "cartesian"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "cross_section": {
+              "$ref": "#/definitions/Quantity"
+            },
+            "kind": {
+              "enum": [
+                "planar"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "cross_section",
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "axial_length": {
+              "$ref": "#/definitions/Quantity"
+            },
+            "kind": {
+              "enum": [
+                "cylindrical"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "axial_length",
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "enum": [
+                "spherical"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "HistoryQuantity": {
       "enum": [
@@ -758,6 +1313,42 @@
       ],
       "type": "object"
     },
+    "Reduction": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "select": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "weight": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Expr"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "field",
+        "name",
+        "unit"
+      ],
+      "type": "object"
+    },
     "Requirements": {
       "additionalProperties": false,
       "description": "Minimum execution capabilities, independent of any specific backend.",
@@ -784,6 +1375,111 @@
       },
       "type": "object"
     },
+    "RootAction": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "enum": [
+                "reset"
+              ],
+              "type": "string"
+            },
+            "target": {
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/definitions/Quantity"
+            }
+          },
+          "required": [
+            "kind",
+            "target",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "amount": {
+              "$ref": "#/definitions/Quantity"
+            },
+            "kind": {
+              "enum": [
+                "bolus"
+              ],
+              "type": "string"
+            },
+            "target": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "amount",
+            "kind",
+            "target"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "RootDirection": {
+      "description": "Crossing direction that triggers a root event.",
+      "oneOf": [
+        {
+          "description": "The readout rises from below the threshold to above it.",
+          "enum": [
+            "rising"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "The readout falls from above the threshold to below it.",
+          "enum": [
+            "falling"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Either crossing.",
+          "enum": [
+            "either"
+          ],
+          "type": "string"
+        }
+      ]
+    },
+    "RootEvent": {
+      "additionalProperties": false,
+      "description": "One-shot state-dependent intervention when a readout crosses its threshold.\n\nThe event fires the first time the readout crosses in `direction`, whether by continuous evolution or by a scheduled dose, reset or covariate step.",
+      "properties": {
+        "action": {
+          "$ref": "#/definitions/RootAction"
+        },
+        "direction": {
+          "$ref": "#/definitions/RootDirection"
+        },
+        "name": {
+          "type": "string"
+        },
+        "output": {
+          "type": "string"
+        },
+        "threshold": {
+          "$ref": "#/definitions/Quantity"
+        }
+      },
+      "required": [
+        "action",
+        "direction",
+        "name",
+        "output",
+        "threshold"
+      ],
+      "type": "object"
+    },
     "Schema": {
       "enum": [
         "qspquest.model/v0.1"
@@ -797,6 +1493,49 @@
         "last"
       ],
       "type": "string"
+    },
+    "Spatial": {
+      "additionalProperties": false,
+      "properties": {
+        "axes": {
+          "items": {
+            "$ref": "#/definitions/TensorAxis"
+          },
+          "type": "array"
+        },
+        "axis": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Axis"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fields": {
+          "items": {
+            "$ref": "#/definitions/Field"
+          },
+          "type": "array"
+        },
+        "local_definitions": {
+          "items": {
+            "$ref": "#/definitions/Definition"
+          },
+          "type": "array"
+        },
+        "reductions": {
+          "items": {
+            "$ref": "#/definitions/Reduction"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "fields"
+      ],
+      "type": "object"
     },
     "State": {
       "additionalProperties": false,
@@ -829,6 +1568,80 @@
         "name",
         "rhs",
         "unit"
+      ],
+      "type": "object"
+    },
+    "TensorAxis": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "axis": {
+              "$ref": "#/definitions/Axis"
+            },
+            "kind": {
+              "enum": [
+                "continuous"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "axis",
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "categories": {
+              "items": {
+                "$ref": "#/definitions/Category"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "enum": [
+                "categorical"
+              ],
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "categories",
+            "kind",
+            "name"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Transfer": {
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "rate": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/Coefficient"
+            }
+          ],
+          "description": "First-order transfer rate acting on the donor amount."
+        },
+        "to": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "from",
+        "rate",
+        "to"
       ],
       "type": "object"
     },
@@ -932,8 +1745,24 @@
         "stiff": false
       }
     },
+    "root_events": {
+      "items": {
+        "$ref": "#/definitions/RootEvent"
+      },
+      "type": "array"
+    },
     "schema": {
       "$ref": "#/definitions/Schema"
+    },
+    "spatial": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/Spatial"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "states": {
       "items": {

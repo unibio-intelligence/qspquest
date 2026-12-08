@@ -29,6 +29,15 @@ impl CompiledSensitivityReadouts {
         parameters: &[String],
         readouts: &[Expr],
     ) -> Result<Arc<Self>, Error> {
+        Self::compile_mode(definition, parameters, readouts, false)
+    }
+
+    pub(super) fn compile_mode(
+        definition: &ModelDefinition,
+        parameters: &[String],
+        readouts: &[Expr],
+        expanded: bool,
+    ) -> Result<Arc<Self>, Error> {
         if readouts.is_empty() || readouts.len() > 1024 {
             return Err(invalid("select 1..1024 sensitivity readouts"));
         }
@@ -39,7 +48,7 @@ impl CompiledSensitivityReadouts {
                 "sensitivity readouts require smooth expressions",
             ));
         }
-        let derivatives = CompiledSensitivity::compile(definition, parameters)?;
+        let derivatives = CompiledSensitivity::compile_mode(definition, parameters, expanded)?;
         let mut symbols: Vec<_> = definition
             .bindings
             .iter()
@@ -73,16 +82,22 @@ impl CompiledSensitivityReadouts {
             }
             Ok(p)
         };
+        let table = crate::compile::SymbolTable::new(&symbols)?;
+        let limit = if expanded { 16384 } else { 256 };
         let values = readouts
             .iter()
-            .map(|e| account(numeric(Program::compile(e, &symbols)?)?))
+            .map(|e| {
+                account(numeric(Program::compile_prepared(
+                    e, &table, expanded, limit,
+                )?)?)
+            })
             .collect::<Result<Vec<_>, _>>()?;
         let partials = parameters
             .iter()
             .map(|p| {
                 readouts
                     .iter()
-                    .map(|e| account(Program::derivative(e, &symbols, p)?))
+                    .map(|e| account(Program::derivative_prepared(e, &table, p)?))
                     .collect()
             })
             .collect::<Result<Vec<Vec<_>>, Error>>()?;
@@ -93,11 +108,14 @@ impl CompiledSensitivityReadouts {
             let mut du = vec![];
             for (i, s) in definition.states.iter().enumerate() {
                 if contains(e, &s.name) {
-                    dy.push((i, account(Program::derivative(e, &symbols, &s.name)?)?));
+                    dy.push((
+                        i,
+                        account(Program::derivative_prepared(e, &table, &s.name)?)?,
+                    ));
                 }
                 let name = format!("input_{}", s.name);
                 if contains(e, &name) {
-                    du.push((i, account(Program::derivative(e, &symbols, &name)?)?));
+                    du.push((i, account(Program::derivative_prepared(e, &table, &name)?)?));
                 }
             }
             states.push(dy);

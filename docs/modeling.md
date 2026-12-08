@@ -1,7 +1,13 @@
 # Models and simulation
 
 QSPQuest accepts a text `.qsp` model or a JSON model document. A
-synthetic one-compartment model is shown below:
+synthetic one-compartment model is shown below. Spatial models use a JSON
+`spatial` object and the same simulation requests as scalar models. Start with
+[planar diffusion](tutorials/spatial-diffusion.md) or
+[radial tissue exposure after a dose](tutorials/radial-tissue-exposure.md).
+For tensor grids and spatial estimation, follow [spatial exchange and fitting](tutorials/spatial-exchange.md).
+Use [root events and adjoints](tutorials/root-events-and-adjoints.md) for threshold
+interventions and scalar objective gradients.
 
 ```text
 model synthetic_one_compartment

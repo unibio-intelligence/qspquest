@@ -1,0 +1,79 @@
+{
+  "schema": "qspquest.run/v0.1",
+  "solver": "diffsol_bdf",
+  "budgets": {
+    "solver_callbacks": 1000000,
+    "events": 100,
+    "output_values": 10000
+  },
+  "regimen": {
+    "end": {
+      "value": 96,
+      "unit": "h"
+    },
+    "samples": [],
+    "administrations": [
+      {
+        "target": "plasma_amount",
+        "time": {
+          "value": 0,
+          "unit": "h"
+        },
+        "amount": {
+          "value": 1,
+          "unit": "ug"
+        },
+        "delivery": {
+          "kind": "bolus"
+        },
+        "bioavailability": 1
+      }
+    ],
+    "observations": [
+      {
+        "time": {
+          "value": 0,
+          "unit": "h"
+        },
+        "side": "pre"
+      },
+      {
+        "time": {
+          "value": 0,
+          "unit": "h"
+        },
+        "side": "post"
+      },
+      {
+        "time": {
+          "value": 1,
+          "unit": "h"
+        },
+        "side": "post"
+      },
+      {
+        "time": {
+          "value": 4,
+          "unit": "h"
+        },
+        "side": "post"
+      },
+      {
+        "time": {
+          "value": 24,
+          "unit": "h"
+        },
+        "side": "post"
+      },
+      {
+        "time": {
+          "value": 96,
+          "unit": "h"
+        },
+        "side": "post"
+      }
+    ],
+    "rtol": 1e-09,
+    "atol": 1e-12
+  }
+}

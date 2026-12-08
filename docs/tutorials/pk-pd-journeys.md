@@ -12,6 +12,7 @@ mg/L.
 | --- | --- | --- |
 | 1. Single dose | [Single-dose pharmacokinetics](single-dose-pk.md) | IV bolus, IV infusion and oral profiles compared with analytical solutions; apparent clearance (CL/F); effect of the sampling schedule on Tmax and AUC; flip-flop kinetics |
 | 2. Multiple doses | [Multiple-dose pharmacokinetics](multiple-dose-pk.md) | Accumulation and time to steady state; pre-dose and post-dose sampling; steady state for unequal dosing intervals; loading dose; comparison of schedules in the same virtual subjects |
+| 2a. Population bridging | [Bridge an IV titration regimen across populations](population-bridging.md) | Compare regimens across synthetic body-weight distributions and match median AUC while checking peak exposure |
 | 3. Noncompartmental analysis | [Noncompartmental analysis of single-dose profiles](noncompartmental-analysis.md) | Terminal rate constant (λz) and half-life, AUC0–∞ and the percentage extrapolated, CL/F and Vz/F from observed concentrations; pre-dose and BLQ rules; comparison with closed-form values |
 | 4. Individual fitting | [Individual fitting of synthetic oral PK data](oral-pk-analysis.md) | Estimation of `cl`, `vc` and `ka` for 12 subjects; residual diagnostics; HTML report |
 | 5. Published data | [Fitting published theophylline concentrations](published-theophylline.md) | Fit of one subject from the `theo_sd` dataset with BDF and a Gaussian error model |

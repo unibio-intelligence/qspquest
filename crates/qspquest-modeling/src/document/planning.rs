@@ -138,16 +138,19 @@ impl CompiledDocument {
             });
         }
         let events = self.describe_events(&protocol.events)?;
+        let driver_row_bound = driver_rows.len().saturating_add(2 * model.root_count());
         let workload = RunWorkload {
             states: self.state_count,
             outputs: outputs.len(),
             events: protocol.events.len(),
-            reserved_events: protocol.events.len() + model.discontinuities().len(),
+            reserved_events: protocol.events.len()
+                + model.discontinuities().len()
+                + model.root_count(),
             binding_phases: binding_phases.len(),
-            driver_rows: driver_rows.len(),
+            driver_rows: driver_row_bound,
             result_rows: regimen.result_rows,
             reserved_binding_values: request.budgets.output_values - regimen.budgets.output_values,
-            stored_state_values: driver_rows.len() * self.state_count,
+            stored_state_values: driver_row_bound * self.state_count,
             stored_output_values: regimen.result_rows * outputs.len(),
             readout_override_values,
             budgets: request.budgets,

@@ -106,8 +106,12 @@ pub struct ModelDocument {
     pub definitions: Vec<Definition>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub linear_pk: Option<LinearPkDefinition>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spatial: Option<crate::spatial::Spatial>,
     pub states: Vec<State>,
     pub outputs: Vec<Output>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub root_events: Vec<RootEvent>,
     #[serde(default)]
     pub requirements: Requirements,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -118,6 +122,53 @@ pub struct ModelDocument {
     pub dose_switches: Vec<DoseSwitch>,
     #[serde(default)]
     pub invariants: Vec<Invariant>,
+}
+
+/// One-shot state-dependent intervention when a readout crosses its threshold.
+///
+/// The event fires the first time the readout crosses in `direction`, whether
+/// by continuous evolution or by a scheduled dose, reset or covariate step.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RootEvent {
+    pub name: String,
+    pub output: String,
+    pub threshold: Quantity,
+    pub direction: RootDirection,
+    pub action: RootAction,
+}
+
+/// Crossing direction that triggers a root event.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RootDirection {
+    /// The readout rises from below the threshold to above it.
+    Rising,
+    /// The readout falls from above the threshold to below it.
+    Falling,
+    /// Either crossing.
+    Either,
+}
+
+impl RootDirection {
+    /// Whether a guard moving from `before` to `after` crosses in this direction.
+    pub fn matches(self, before: f64, after: f64) -> bool {
+        match self {
+            Self::Rising => before < after,
+            Self::Falling => before > after,
+            Self::Either => before != after,
+        }
+    }
+}
+
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum RootAction {
+    Reset { target: String, value: Quantity },
+    Bolus { target: String, amount: Quantity },
 }
 
 /// A dimensionless phase, zero before its parameter-bound time and one after.

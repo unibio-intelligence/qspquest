@@ -246,10 +246,15 @@ your analysis justifies it. Never read a bound as a confidence endpoint.
   draws, median percentiles only and `variability: "none"`; `parameters` is
   then optional, and `subjects` above one or a `seed` is refused.
 - `CompiledModel.event_sensitivities(...)`: run the complete native regimen at
-  two central-difference step sizes, including parameter-dependent model lags
-  and explicit request event-time controls. Reject changing result grids or
-  unresolved/discontinuous derivatives. Numerical derivatives are not symbolic
-  moving-event or saltation derivatives.
+  two central-difference step sizes. Parameters can select a declared model
+  binding, an initial-state override, or a scheduled administration quantity
+  such as amount, time, lag, duration or repeat interval. A reset or a
+  covariate change can select its time or value. The check rejects
+  perturbations that change the result grid, cross observations, split event
+  coincidences, reorder events or give unresolved derivatives.
+  See [spatial exchange and fitting](tutorials/spatial-exchange.md) for an example.
+- For a scalar weighted objective at fixed times in a smooth model, see
+  [sampled adjoint gradients](tutorials/root-events-and-adjoints.md#differentiate-a-sampled-objective).
 - `write_analysis_report(path, ...)`: standalone, offline HTML/SVG views of
   estimates, diagnostic plots, visual predictive checks (VPCs), profiles and regimen comparisons. A dict
   of comparisons keyed by model overlays the models; `runs=` overlays labelled

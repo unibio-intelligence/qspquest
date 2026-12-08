@@ -46,12 +46,17 @@ effect with ID, eta, fixed effect, derived individual estimate, parameter unit,
 conditional negative log likelihood and fit status.
 \code{population_fit_observation_data_frame} returns FOCEI fitted observations
 with ID, source and native row indices, time, side, DV, PRED, IPRED, units and
-residuals. It returns \code{NULL} when SAEM has no fitted observations. Residuals
-are missing when the compared units differ.}
+residuals. It returns \code{NULL} when SAEM has no fitted observations.
+RESID and IRES are observed minus predicted in PRED_UNIT and IPRED_UNIT,
+respectively. DV is converted for each calculation when the units are compatible.
+Residuals are missing when conversion is unavailable or either value is missing.}
 \details{Only EVID 0 observations and EVID 1 doses are supported; MDV 1 omits an
 observation. Included DV values must be finite. Nonzero SS, negative RATE,
-unmapped compartments/endpoints, extra columns, covariate records and censoring
-are rejected. The native engine performs model, unit, time and fitting checks.
+unmapped compartments/endpoints, the unsupported columns listed in
+\code{\link{nonmem_requests}} and included observations flagged by CENS, BLQ,
+BLOQ or BQL are rejected. Additional columns such as WT are preserved in the
+source data. Supply model covariates through the template. The native engine performs
+model, unit, time and fitting checks.
 FOCEI and SAEM objectives differ and their numerical values are not directly
 interchangeable.}
 \seealso{\code{\link{nonmem_requests}}, \code{\link{individual_fit_data_requests}}}

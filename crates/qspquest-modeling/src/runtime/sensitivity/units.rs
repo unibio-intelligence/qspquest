@@ -26,9 +26,17 @@ impl UnitCompiledForwardSensitivity {
         definition: &UnitModelDefinition,
         parameters: &[String],
     ) -> Result<Arc<Self>, Error> {
-        let primal = UnitCompiledModel::compile(definition)?;
-        let normalized = UnitCompiledModel::normalized_definition(definition)?;
-        let forward = CompiledForwardSensitivity::compile(&normalized, parameters)?;
+        Self::compile_mode(definition, parameters, false)
+    }
+
+    pub(crate) fn compile_mode(
+        definition: &UnitModelDefinition,
+        parameters: &[String],
+        expanded: bool,
+    ) -> Result<Arc<Self>, Error> {
+        let primal = UnitCompiledModel::compile_mode(definition, expanded)?;
+        let normalized = UnitCompiledModel::normalized_definition_mode(definition, expanded)?;
+        let forward = CompiledForwardSensitivity::compile_mode(&normalized, parameters, expanded)?;
         let parameter_units = parameters
             .iter()
             .map(|p| {
@@ -177,11 +185,20 @@ impl UnitCompiledSensitivityReadouts {
         parameters: &[String],
         readouts: &[UnitSensitivityReadout],
     ) -> Result<Arc<Self>, Error> {
+        Self::compile_mode(definition, parameters, readouts, false)
+    }
+
+    pub(crate) fn compile_mode(
+        definition: &UnitModelDefinition,
+        parameters: &[String],
+        readouts: &[UnitSensitivityReadout],
+        expanded: bool,
+    ) -> Result<Arc<Self>, Error> {
         if readouts.is_empty() || readouts.len() > 1024 {
             return Err(invalid("select 1..1024 sensitivity readouts"));
         }
-        let primal = UnitCompiledModel::compile(definition)?;
-        let normalized = UnitCompiledModel::normalized_definition(definition)?;
+        let primal = UnitCompiledModel::compile_mode(definition, expanded)?;
+        let normalized = UnitCompiledModel::normalized_definition_mode(definition, expanded)?;
         let mut symbols = definition
             .bindings
             .iter()
@@ -220,11 +237,17 @@ impl UnitCompiledSensitivityReadouts {
                 state.unit.divide(definition.time_unit)?,
             ));
         }
+        let context = crate::compile::units::CompileContext::new(&symbols)?;
         let expressions = readouts
             .iter()
-            .map(|r| crate::compile::units::normalize(&r.expression, &symbols, r.unit))
+            .map(|r| context.normalize(&r.expression, r.unit, expanded))
             .collect::<Result<Vec<_>, Error>>()?;
-        let compiled = CompiledSensitivityReadouts::compile(&normalized, parameters, &expressions)?;
+        let compiled = CompiledSensitivityReadouts::compile_mode(
+            &normalized,
+            parameters,
+            &expressions,
+            expanded,
+        )?;
         let derivative_units = parameters
             .iter()
             .map(|p| {

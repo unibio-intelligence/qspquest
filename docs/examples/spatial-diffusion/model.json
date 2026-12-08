@@ -1,0 +1,79 @@
+{
+  "schema": "qspquest.model/v0.1",
+  "model_id": "synthetic_diffusion",
+  "description": "Drug penetration into a reacting planar slab",
+  "time_unit": "min",
+  "parameters": [],
+  "states": [],
+  "outputs": [],
+  "spatial": {
+    "axis": {
+      "name": "depth",
+      "lower": {
+        "value": 0,
+        "unit": "um"
+      },
+      "upper": {
+        "value": 200,
+        "unit": "um"
+      },
+      "cells": 40,
+      "geometry": {
+        "kind": "planar",
+        "cross_section": {
+          "value": 1,
+          "unit": "mm2"
+        }
+      }
+    },
+    "fields": [
+      {
+        "name": "drug",
+        "unit": "mg/L",
+        "initial": {
+          "kind": "quantity",
+          "quantity": {
+            "value": 0,
+            "unit": "mg/L"
+          }
+        },
+        "reaction": {
+          "kind": "binary",
+          "operator": "multiply",
+          "arguments": [
+            {
+              "kind": "quantity",
+              "quantity": {
+                "value": -0.6,
+                "unit": "1/min"
+              }
+            },
+            {
+              "kind": "symbol",
+              "name": "drug"
+            }
+          ]
+        },
+        "diffusivity": {
+          "kind": "quantity",
+          "quantity": {
+            "value": 6000,
+            "unit": "um2/min"
+          }
+        },
+        "upper": {
+          "kind": "fixed_concentration",
+          "concentration": {
+            "kind": "quantity",
+            "quantity": {
+              "value": 1,
+              "unit": "mg/L"
+            }
+          }
+        },
+        "sample": true,
+        "total_unit": "ng"
+      }
+    ]
+  }
+}

@@ -1,0 +1,151 @@
+{
+  "schema": "qspquest.model/v0.1",
+  "model_id": "synthetic_radial_tissue_exposure",
+  "description": "Radial diffusion and bidirectional exchange after a bolus",
+  "time_unit": "h",
+  "parameters": [],
+  "states": [
+    {
+      "name": "plasma_amount",
+      "unit": "ug",
+      "initial": {
+        "kind": "quantity",
+        "quantity": {
+          "value": 0,
+          "unit": "ug"
+        }
+      },
+      "rhs": {
+        "kind": "quantity",
+        "quantity": {
+          "value": 0,
+          "unit": "ug/h"
+        }
+      },
+      "dosing": {
+        "amount_unit": "ug",
+        "scale": {
+          "kind": "literal",
+          "value": 1
+        }
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "name": "plasma_concentration",
+      "unit": "mg/L",
+      "expression": {
+        "kind": "binary",
+        "operator": "divide",
+        "arguments": [
+          {
+            "kind": "symbol",
+            "name": "plasma_amount"
+          },
+          {
+            "kind": "quantity",
+            "quantity": {
+              "value": 0.6,
+              "unit": "mL"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "inner_flux",
+      "unit": "ug/h",
+      "expression": {
+        "kind": "symbol",
+        "name": "tissue_face_0"
+      }
+    },
+    {
+      "name": "system_amount",
+      "unit": "ug",
+      "expression": {
+        "kind": "binary",
+        "operator": "add",
+        "arguments": [
+          {
+            "kind": "symbol",
+            "name": "plasma_amount"
+          },
+          {
+            "kind": "symbol",
+            "name": "tissue_total"
+          }
+        ]
+      }
+    }
+  ],
+  "spatial": {
+    "axis": {
+      "name": "radius",
+      "lower": {
+        "value": 1,
+        "unit": "mm"
+      },
+      "upper": {
+        "value": 5,
+        "unit": "mm"
+      },
+      "cells": 12,
+      "geometry": {
+        "kind": "cylindrical",
+        "axial_length": {
+          "value": 20,
+          "unit": "mm"
+        }
+      }
+    },
+    "fields": [
+      {
+        "name": "tissue",
+        "unit": "mg/L",
+        "initial": {
+          "kind": "quantity",
+          "quantity": {
+            "value": 0,
+            "unit": "mg/L"
+          }
+        },
+        "reaction": {
+          "kind": "quantity",
+          "quantity": {
+            "value": 0,
+            "unit": "mg/(L.h)"
+          }
+        },
+        "diffusivity": {
+          "kind": "quantity",
+          "quantity": {
+            "value": 0.8,
+            "unit": "mm2/h"
+          }
+        },
+        "lower": {
+          "kind": "exchange",
+          "compartment": "plasma_amount",
+          "volume": {
+            "value": 0.6,
+            "unit": "mL"
+          },
+          "permeability": {
+            "kind": "quantity",
+            "quantity": {
+              "value": 0.45,
+              "unit": "mm/h"
+            }
+          }
+        },
+        "upper": {
+          "kind": "no_flux"
+        },
+        "sample": true,
+        "total_unit": "ug"
+      }
+    ]
+  }
+}

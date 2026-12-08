@@ -67,6 +67,16 @@ pub(crate) struct NameIssue {
     native_request: bool,
     canonical_name: Option<String>,
     native_unit: Option<String>,
+    /// Located refusal text naming the supplied input and the closest declared names.
+    detail: Option<String>,
+}
+fn kind(group: InputGroup) -> &'static str {
+    match group {
+        InputGroup::Parameter | InputGroup::ScanParameter => "parameter",
+        InputGroup::InitialState | InputGroup::StateReset | InputGroup::StateTolerance => "state",
+        InputGroup::DoseTarget => "dose target",
+        InputGroup::PatientInput => "covariate or parameter",
+    }
 }
 fn issue(
     group: InputGroup,
@@ -83,7 +93,10 @@ fn issue(
         }
         Some(_) => return None,
     };
+    let detail = matches!(reason, RefusalReason::UnknownName)
+        .then(|| usability::unknown(kind(group), name, table, None));
     Some(NameIssue {
+        detail,
         group,
         reason,
         field,
@@ -257,9 +270,12 @@ pub(crate) fn error(
     } else {
         Migration::InspectSubmittedModel
     };
-    let message = match issue.reason {
-        RefusalReason::UnknownName => "Input name is unavailable in the selected model's input table. Inspect its current native names, units and declarations, then explicitly select the intended input before creating another plan.",
-        RefusalReason::CanonicalNameRequired => "A complete native request requires canonical input names and native units. Inspect the declared binding, or supply the alias through its documented top-level friendly input field; no input was moved or rewritten.",
+    let message: String = match issue.reason {
+        RefusalReason::UnknownName if issue.detail.is_some() => {
+            bounded(issue.detail.as_deref().unwrap_or_default(), 1024).0
+        }
+        RefusalReason::UnknownName => "Input name is unavailable in the selected model's input table. Inspect its current native names, units and declarations, then explicitly select the intended input before creating another plan.".into(),
+        RefusalReason::CanonicalNameRequired => "A complete native request requires canonical input names and native units. Inspect the declared binding, or supply the alias through its documented top-level friendly input field; no input was moved or rewritten.".into(),
     };
     let failure = InputBindingFailure {
         group: issue.group,

@@ -5,7 +5,8 @@
 \description{Map measurement records to explicit model outputs, units and fixed
 Gaussian error models, then fit subjects independently or pool selected parameters.}
 \usage{
-individual_fit_data_requests(dataset, template, endpoints, mode = c("individual", "pooled"))
+individual_fit_data_requests(dataset, template, endpoints,
+                             mode = c("individual", "pooled"))
 fit_individual_data(model, dataset)
 }
 \arguments{

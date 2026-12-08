@@ -25,19 +25,21 @@ individual_fit_data_requests <- function(dataset, template, endpoints, mode = c(
     if (!is.list(endpoint$error)) fail("endpoint error must be an explicit Gaussian error model")
   }
   source <- dataset$source
-  if (!is.numeric(source$DV) || is.null(source$CMT)) fail("fitting requires numeric DV and observation CMT")
+  dv <- source[["DV"]]
+  cmt <- source[["CMT"]]
+  if (!is.numeric(dv) || is.null(cmt)) fail("fitting requires numeric DV and observation CMT")
   mappings <- list()
   objectives <- lapply(seq_along(dataset$subjects), function(index) {
     subject <- dataset$subjects[[index]]; rows <- subject$observation_rows
-    if (any(!is.finite(source$DV[rows]))) fail("all included DV values must be finite; use MDV to omit missing observations")
-    cmts <- as.character(source$CMT[rows])
+    if (any(!is.finite(dv[rows]))) fail("all included DV values must be finite; use MDV to omit missing observations")
+    cmts <- as.character(cmt[rows])
     if (anyNA(cmts) || any(!cmts %in% names(endpoints))) fail("every observation CMT needs an endpoint mapping")
     objective <- base$objective
     objective$simulation$run <- subject$request
     objective$observations <- lapply(seq_along(rows), function(i) {
       endpoint <- endpoints[[cmts[i]]]
       list(row = i - 1L, output = endpoint$output,
-        value = list(value = source$DV[rows[i]], unit = endpoint$value_unit), error = endpoint$error)
+        value = list(value = dv[rows[i]], unit = endpoint$value_unit), error = endpoint$error)
     })
     mappings[[index]] <<- data.frame(ID = subject$id, SOURCE_ROW = rows,
       RESULT_ROW = seq_along(rows) - 1L,
@@ -103,6 +105,19 @@ fit_parameter_data_frame <- function(fitted) {
   frame
 }
 
+.fit_residuals <- function(dv, dv_unit, pred, pred_unit) {
+  mixed <- which(dv_unit != pred_unit)
+  pairs <- unique(data.frame(from = dv_unit[mixed], to = pred_unit[mixed]))
+  for (i in seq_len(nrow(pairs))) {
+    from <- pairs$from[i]
+    to <- pairs$to[i]
+    rows <- mixed[dv_unit[mixed] == from & pred_unit[mixed] == to]
+    dv[rows] <- .Call(wrap__qspquest_convert_quantities, dv[rows], from, to)
+  }
+  dv[is.na(dv_unit) | is.na(pred_unit)] <- NA_real_
+  dv - pred
+}
+
 # Replay final parameter estimates only when requested. This avoids adding
 # simulator work to every fit, while preserving row-level source provenance.
 fit_observation_data_frame <- function(model, fitted) {
@@ -145,8 +160,8 @@ fit_observation_data_frame <- function(model, fitted) {
     }, numeric(1))
     pred_unit <- vapply(output_index, function(i) simulation$outputs[[i]]$unit, character(1))
     dv_unit <- vapply(objective$observations, function(o) o$value$unit, character(1))
-    dv <- as.double(fitted$source$DV[mapping$SOURCE_ROW])
-    residual <- ifelse(pred_unit == dv_unit, dv - pred, NA_real_)
+    dv <- as.double(fitted$source[["DV"]][mapping$SOURCE_ROW])
+    residual <- .fit_residuals(dv, dv_unit, pred, pred_unit)
     data.frame(ID = mapping$ID, SOURCE_ROW = mapping$SOURCE_ROW,
       RESULT_ROW = mapping$RESULT_ROW, TIME = as.double(unlist(simulation$times))[result_row],
       SIDE = as.character(unlist(simulation$sides))[result_row],

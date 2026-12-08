@@ -30,7 +30,7 @@ pub(super) fn variables(
         .chain(std::iter::once("time".into()))
         .collect()
 }
-pub(super) fn smooth(expr: &Expr, variables: &std::collections::BTreeSet<String>) -> bool {
+pub(crate) fn smooth(expr: &Expr, variables: &std::collections::BTreeSet<String>) -> bool {
     // A subtree independent of the differentiated bindings, states, inputs and
     // clock is a constant in this sensitivity problem, even if it has a clamp.
     fn depends(expr: &Expr, variables: &std::collections::BTreeSet<String>) -> bool {
@@ -38,9 +38,13 @@ pub(super) fn smooth(expr: &Expr, variables: &std::collections::BTreeSet<String>
             || expr.children().iter().any(|e| depends(e, variables))
     }
     match expr {
-        Expr::Conditional { .. } | Expr::Compare { .. } | Expr::Boolean { .. } => {
-            return !depends(expr, variables)
+        Expr::Conditional { arguments } => {
+            return !depends(&arguments[0], variables)
+                && arguments[1..]
+                    .iter()
+                    .all(|branch| smooth(branch, variables));
         }
+        Expr::Compare { .. } | Expr::Boolean { .. } => return !depends(expr, variables),
         Expr::Binary {
             operator: Binary::Modulo,
             ..
@@ -67,7 +71,15 @@ impl CompiledForwardSensitivity {
         definition: &ModelDefinition,
         parameters: &[String],
     ) -> Result<Arc<Self>, Error> {
-        let derivatives = CompiledSensitivity::compile(definition, parameters)?;
+        Self::compile_mode(definition, parameters, false)
+    }
+
+    pub(super) fn compile_mode(
+        definition: &ModelDefinition,
+        parameters: &[String],
+        expanded: bool,
+    ) -> Result<Arc<Self>, Error> {
+        let derivatives = CompiledSensitivity::compile_mode(definition, parameters, expanded)?;
         let n = definition.states.len();
         if n.checked_mul(parameters.len() + 1).is_none_or(|n| n > 1024) {
             return Err(invalid("augmented sensitivity model exceeds 1024 states"));

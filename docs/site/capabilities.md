@@ -77,6 +77,20 @@ The Python column combines the native binding and the analysis workflows
 engine. Direct WASM browser classes are absent in `sandbox-abi`
 builds, and the browser Worker runs BDF simulation only.
 
+## Spatial simulation
+
+Native JSON models support fixed uniform or nonuniform spatial grids and
+combinations of continuous and categorical axes. Use BDF for
+[diffusion in a slab](../tutorials/spatial-diffusion.md),
+[dose-driven radial exchange](../tutorials/radial-tissue-exposure.md), or
+[spatial exchange and fitting](../tutorials/spatial-exchange.md).
+
+## Root events and adjoints
+
+BDF simulation of native JSON models supports one-shot threshold events.
+Rust, Python and the CLI expose adjoint gradients for smooth sampled objectives.
+See [root events and adjoints](../tutorials/root-events-and-adjoints.md).
+
 ## Solvers
 
 Native simulation offers BDF, TSIT45, ESDIRK34, TR-BDF2 and analytic linear PK.

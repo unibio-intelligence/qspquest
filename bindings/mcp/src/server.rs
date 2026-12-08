@@ -325,6 +325,20 @@ impl Server {
             "public_http"
         }
     }
+    /// Readouts are bounded scalars computed on an internal dense grid. When the grid makes
+    /// the inline trajectory oversized and nothing retains it, the scalars (and any requested
+    /// time values) still answer the question, so the trajectory is omitted with a notice
+    /// instead of failing the whole call.
+    fn has_inline_readouts(v: &Value) -> bool {
+        let filled = |r: &Value| r["results"].as_array().is_some_and(|a| !a.is_empty());
+        filled(&v["readouts"])
+            || v["results"]
+                .as_array()
+                .is_some_and(|points| points.iter().any(|p| filled(&p["readouts"])))
+            || v["regimens"]
+                .as_array()
+                .is_some_and(|members| members.iter().any(|m| filled(&m["result"]["readouts"])))
+    }
     fn response(&self, mut value: Value) -> CallToolResult {
         if !value.is_object() {
             value = json!({"result":value})
@@ -354,6 +368,7 @@ impl Server {
             if let Some(v) = &result.structured_content {
                 if v.get("error").is_none()
                     && v["effective_request_hash"].is_string()
+                    && !Self::has_inline_readouts(v)
                     && v["full_result_resource"].is_null()
                     && v["full_plan_resource"].is_null()
                     && v["saved_csv"].is_null()
@@ -458,9 +473,15 @@ impl Server {
                 }
                 if bounded.get("trajectory_kind").is_some() {
                     bounded["trajectory_kind"] = json!("summary_only");
-                    bounded["trajectory_notice"] = json!(
-                        "The inline trajectory exceeds the response budget and is omitted. Read full_result_resource for the complete grid, or select fewer outputs when no cached resource is available."
-                    );
+                    bounded["trajectory_notice"] = json!(if bounded["full_result_resource"]
+                        .is_string()
+                    {
+                        "The inline trajectory exceeds the response budget and is omitted. Read full_result_resource for the complete grid."
+                    } else if !bounded["saved_csv"].is_null() {
+                        "The inline trajectory exceeds the response budget and is omitted. The saved CSV holds the complete requested grid; select fewer outputs to receive it inline."
+                    } else {
+                        "The inline trajectory exceeds the response budget and is omitted, and no result resource is retained. Select fewer outputs, use save_csv for the complete requested grid, or for local stdio calculations enable --artifact-dir PATH before running the request."
+                    });
                     bounded["sampling"]["returned_points"] = json!(0);
                 }
                 if bounded.get("full_result_resource").is_some()
@@ -2275,8 +2296,41 @@ impl Server {
                     .then(|| result["status"].as_str())
                     .flatten()
             });
+        let has_fit_status = fit_status.is_some();
         if let Some(status) = fit_status {
             result["scientific_status"] = json!({"converged":status=="converged","interpretation":if status=="converged"{"Check objective kind, diagnostics and active bounds before interpreting estimates or uncertainty."}else{"Nonconverged estimates and objective are diagnostic candidates. Do not treat them as final estimates or reliable uncertainty."}})
+        }
+        if operation == "fit_individual" && has_fit_status {
+            let problem = &result["effective_request"]["problem"]["request"];
+            // A Gaussian prior constrains its parameter, so only parameters without one count.
+            let priors = problem["objective"]["priors"]
+                .as_array()
+                .map_or(&[][..], Vec::as_slice);
+            let has_prior = |bound: &Value| {
+                priors
+                    .iter()
+                    .any(|prior| prior["parameter"] == bound["parameter"])
+            };
+            let (observed, free) = (
+                problem["objective"]["observations"]
+                    .as_array()
+                    .map(Vec::len),
+                problem["bounds"]
+                    .as_array()
+                    .map(|bounds| bounds.iter().filter(|b| !has_prior(b)).count()),
+            );
+            if let (Some(observed), Some(free)) = (observed, free) {
+                if observed < free {
+                    let scope = if priors.is_empty() {
+                        "fitted parameters"
+                    } else {
+                        "fitted parameters without priors"
+                    };
+                    result["scientific_status"]["warnings"] = json!([format!(
+                        "Underdetermined fit: {observed} observation(s) for {free} {scope}. 'converged' only means the optimizer stopped; the estimates are not identifiable from these data. Add observations, add justified priors or fit fewer parameters."
+                    )]);
+                }
+            }
         }
         let run_id = (operation == "simulate").then(|| {
             hash(
@@ -4203,7 +4257,14 @@ impl Server {
                 }
                 Err(e) => json!({"error":e}),
             },
-            None => policy::error("template", "Unknown template kind"),
+            None => policy::error(
+                "template",
+                format!(
+                    "Unknown template kind '{}'. Use one of: {}.",
+                    p.kind.chars().take(64).collect::<String>(),
+                    TEMPLATE_KINDS.join(", ")
+                ),
+            ),
         };
         self.response(value)
     }
@@ -4624,6 +4685,15 @@ fn analysis_payload(request: &Value, record: Value) -> Value {
         "analysis": record,
     })
 }
+pub const TEMPLATE_KINDS: [&str; 7] = [
+    "iv_one_compartment",
+    "oral",
+    "two_compartment",
+    "tmdd_qss",
+    "idr_inhibition",
+    "idr_stimulation",
+    "transit",
+];
 pub fn templates(kind: &str) -> Option<&'static str> {
     match kind {
         "iv_one_compartment" => Some(include_str!("../assets/templates/iv.qsp")),
@@ -5902,6 +5972,26 @@ mod core_library_response_tests {
         );
     }
     #[test]
+    fn compacted_trajectory_notice_names_resource_only_when_one_exists() {
+        let server = Server::new(Library::fixture().unwrap(), false, policy::Tier::Free, 1);
+        let value = json!({"effective_request_hash":"trajectory-test","trajectory_kind":"full","trajectory":"x".repeat(policy::RESPONSE_LIMIT),
+            "readouts":{"results":[{"name":"cmax","value":1.0,"unit":"mg/L"}]},"library_version":"test"});
+        let notice = |value: Value| {
+            server.response(value).structured_content.unwrap()["trajectory_notice"]
+                .as_str()
+                .unwrap()
+                .to_string()
+        };
+        let unretained = notice(value.clone());
+        assert!(
+            !unretained.contains("full_result_resource") && unretained.contains("--artifact-dir"),
+            "{unretained}"
+        );
+        let mut retained = value;
+        retained["full_result_resource"] = json!("qspquest://runs/trajectory-test");
+        assert!(notice(retained).contains("Read full_result_resource"));
+    }
+    #[test]
     fn bounded_output_mapping_names_complete_resource_and_preserves_entry_count() {
         let server = Server::new(Library::fixture().unwrap(), false, policy::Tier::Free, 1);
         let mapping: Vec<_> = (0..1000).map(|i| json!({"requested_output":format!("alias_{i}_{}", "x".repeat(300)),"canonical_output":"cp","returned_column":"cp","returned_unit":"mg/L","declared_source_unit":null,"analyte":null,"compartment":null,"returned_quantity":null})).collect();
@@ -6982,6 +7072,14 @@ mod core_library_response_tests {
                 assert_eq!(binding["model_version"], version);
                 assert_eq!(binding["current_inspection_hash"], digest);
                 assert_eq!(binding["migration"], "inspect_current_bindings");
+                if code == "input_alias_unknown" {
+                    let message = reply["contract"]["failure"]["message"].as_str().unwrap();
+                    assert!(
+                        message.contains("'retired_input'")
+                            && message.contains("Closest names in this model"),
+                        "{message}"
+                    );
+                }
                 assert_eq!(binding["numerical_execution_started"], false);
                 assert!(binding["inspection_index_resource"]
                     .as_str()
@@ -7688,6 +7786,26 @@ mod core_library_response_tests {
             .as_array()
             .unwrap()
             .is_empty());
+        assert!(value.get("times").is_none());
+    }
+    #[test]
+    fn template_kinds_list_matches_available_templates() {
+        for kind in TEMPLATE_KINDS {
+            assert!(templates(kind).is_some(), "{kind}");
+        }
+        assert!(templates("one_compartment").is_none());
+    }
+    #[test]
+    fn oversized_trajectory_with_readouts_keeps_the_readouts_and_omits_the_grid() {
+        let server = Server::new(Library::fixture().unwrap(), false, policy::Tier::Free, 1);
+        let readouts = json!({"results":[{"kind":"max","output":"cp","value":2.0,"unit":"mg/L"}]});
+        let response = server.response(json!({"times":vec![0.0;100_000],"readouts":readouts,"trajectory_kind":"full_requested_grid","sampling":{"original_points":100_000,"returned_points":100_000},"effective_request_hash":"synthetic request","identity":{"backend":"qspquest","algorithm":"synthetic fixture"}}));
+        assert_ne!(response.is_error, Some(true));
+        let value = response.structured_content.unwrap();
+        assert!(value.get("error").is_none(), "{value}");
+        assert_eq!(value["readouts"]["results"][0]["value"], 2.0);
+        assert_eq!(value["trajectory_kind"], "summary_only");
+        assert_eq!(value["sampling"]["returned_points"], 0);
         assert!(value.get("times").is_none());
     }
     #[tokio::test]

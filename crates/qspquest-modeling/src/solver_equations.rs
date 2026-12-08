@@ -5,9 +5,10 @@ use diffsol::{
     OdeEquationsRef, Op, UnitCallable, Vector,
 };
 
-pub(crate) struct Equations<M: Matrix<T = f64>, F, G> {
+pub(crate) struct Equations<M: Matrix<T = f64>, F, G, H> {
     rhs: Rhs<M, F, G>,
     initial: Initial<M>,
+    root: Option<Root<M, H>>,
 }
 
 pub(crate) struct Rhs<M: Matrix<T = f64>, F, G> {
@@ -24,12 +25,48 @@ pub(crate) struct Initial<M: Matrix<T = f64>> {
     context: M::C,
 }
 
-impl<M: Matrix<T = f64>, F, G> Equations<M, F, G> {
+pub(crate) struct Root<M: Matrix<T = f64>, H> {
+    evaluate: H,
+    states: usize,
+    count: usize,
+    context: M::C,
+}
+
+impl<M: Matrix<T = f64>, H> Op for Root<M, H> {
+    type T = f64;
+    type V = M::V;
+    type M = M;
+    type C = M::C;
+    fn context(&self) -> &Self::C {
+        &self.context
+    }
+    fn nstates(&self) -> usize {
+        self.states
+    }
+    fn nout(&self) -> usize {
+        self.count
+    }
+    fn nparams(&self) -> usize {
+        0
+    }
+}
+
+impl<M: Matrix<T = f64>, H> NonLinearOp for Root<M, H>
+where
+    H: Fn(&[f64], f64, &mut [f64]),
+{
+    fn call_inplace(&self, x: &M::V, t: f64, y: &mut M::V) {
+        y.for_each_batch_host([x], |out, [x], _| (self.evaluate)(x, t, out));
+    }
+}
+
+impl<M: Matrix<T = f64>, F, G, H> Equations<M, F, G, H> {
     pub(crate) fn new(
         initial: Vec<f64>,
         pattern: Option<Vec<(usize, usize)>>,
         evaluate: F,
         jacobian_action: G,
+        roots: Option<(usize, H)>,
     ) -> Result<Self, diffsol::DiffsolError> {
         let n = initial.len();
         let context = M::C::default();
@@ -59,13 +96,19 @@ impl<M: Matrix<T = f64>, F, G> Equations<M, F, G> {
             },
             initial: Initial {
                 values: initial,
-                context,
+                context: context.clone(),
             },
+            root: roots.map(|(count, evaluate)| Root {
+                count,
+                evaluate,
+                context,
+                states: n,
+            }),
         })
     }
 }
 
-impl<M: Matrix<T = f64>, F, G> Op for Equations<M, F, G> {
+impl<M: Matrix<T = f64>, F, G, H> Op for Equations<M, F, G, H> {
     type T = f64;
     type V = M::V;
     type M = M;
@@ -159,29 +202,34 @@ impl<M: Matrix<T = f64>> ConstantOp for Initial<M> {
     }
 }
 
-impl<'a, M: Matrix<T = f64>, F, G> OdeEquationsRef<'a> for Equations<M, F, G>
+impl<'a, M: Matrix<T = f64>, F, G, H> OdeEquationsRef<'a> for Equations<M, F, G, H>
 where
     F: Fn(&[f64], f64, &mut [f64]),
     G: Fn(&[f64], f64, &[f64], &mut [f64]),
+    H: Fn(&[f64], f64, &mut [f64]),
 {
     type Rhs = &'a Rhs<M, F, G>;
     type Init = &'a Initial<M>;
     type Mass = UnitCallable<M>;
-    type Root = UnitCallable<M>;
+    type Root = &'a Root<M, H>;
     type Out = UnitCallable<M>;
     type Reset = UnitCallable<M>;
 }
 
-impl<M: Matrix<T = f64>, F, G> OdeEquations for Equations<M, F, G>
+impl<M: Matrix<T = f64>, F, G, H> OdeEquations for Equations<M, F, G, H>
 where
     F: Fn(&[f64], f64, &mut [f64]),
     G: Fn(&[f64], f64, &[f64], &mut [f64]),
+    H: Fn(&[f64], f64, &mut [f64]),
 {
     fn rhs(&self) -> &Rhs<M, F, G> {
         &self.rhs
     }
     fn init(&self) -> &Initial<M> {
         &self.initial
+    }
+    fn root(&self) -> Option<&Root<M, H>> {
+        self.root.as_ref()
     }
     fn mass(&self) -> Option<UnitCallable<M>> {
         None

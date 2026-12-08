@@ -44,15 +44,17 @@ population_fit_data_requests <- function(data, template, compartments, endpoints
   dataset <- nonmem_requests(data, objective$simulation$run, compartments,
                              time_unit, amount_unit, rate_unit, observation_side)
   source <- dataset$source
-  if (is.null(source$DV) || !is.numeric(source$DV) || is.null(source$CMT))
+  dv <- source[["DV"]]
+  cmt <- source[["CMT"]]
+  if (!is.numeric(dv) || is.null(cmt))
     fail("fitting requires numeric DV and observation CMT")
   mapping <- list()
   subjects <- lapply(seq_along(dataset$subjects), function(index) {
     subject <- dataset$subjects[[index]]
     rows <- subject$observation_rows
-    if (any(!is.finite(source$DV[rows])))
+    if (any(!is.finite(dv[rows])))
       fail("all included DV values must be finite; use MDV to omit missing observations")
-    cmts <- as.character(source$CMT[rows])
+    cmts <- as.character(cmt[rows])
     if (anyNA(cmts) || any(!cmts %in% names(endpoints)))
       fail("every included observation CMT needs an endpoint mapping")
     prepared <- objective
@@ -60,7 +62,7 @@ population_fit_data_requests <- function(data, template, compartments, endpoints
     prepared$observations <- lapply(seq_along(rows), function(i) {
       endpoint <- endpoints[[cmts[i]]]
       list(row = i - 1L, output = endpoint$output,
-           value = list(value = unname(source$DV[rows[i]]), unit = endpoint$value_unit),
+           value = list(value = unname(dv[rows[i]]), unit = endpoint$value_unit),
            error = endpoint$error)
     })
     mapping[[index]] <<- data.frame(SUBJECT_INDEX = index - 1L, ID = subject$id,
@@ -136,7 +138,7 @@ population_fit_observation_data_frame <- function(fitted) {
   if (!inherits(fitted, "qspquest_population_fit_result"))
     stop("fitted must come from fit_population_data", call. = FALSE)
   rows <- fitted$result$population$fitted_observations
-  if (is.null(rows)) return(NULL)
+  if (!length(rows)) return(NULL)
   mapping <- fitted$mapping
   frame <- do.call(rbind, lapply(rows, function(row) {
     index <- which(mapping$SUBJECT_INDEX == row$subject_index &
@@ -151,9 +153,9 @@ population_fit_observation_data_frame <- function(fitted) {
       RESULT_ROW = row$row, TIME = as.double(row$time$value), TIME_UNIT = row$time$unit,
       SIDE = row$side, OUTPUT = row$output, DV = value, DV_UNIT = unit,
       PRED = pred, PRED_UNIT = pred_unit, IPRED = ipred, IPRED_UNIT = ipred_unit,
-      RESID = if (unit == pred_unit) value - pred else NA_real_,
-      IRES = if (unit == ipred_unit) value - ipred else NA_real_,
       stringsAsFactors = FALSE)
   }))
+  frame$RESID <- .fit_residuals(frame$DV, frame$DV_UNIT, frame$PRED, frame$PRED_UNIT)
+  frame$IRES <- .fit_residuals(frame$DV, frame$DV_UNIT, frame$IPRED, frame$IPRED_UNIT)
   rownames(frame) <- NULL; frame
 }

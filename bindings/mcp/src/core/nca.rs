@@ -278,7 +278,7 @@ pub fn analyze(
     for ((t, c), b) in times.iter().zip(concentrations).zip(&flags) {
         if *t <= 0.0 {
             if !b && *c != 0.0 {
-                return Err(format!("a quantifiable pre-dose concentration {c} at time {t}; single-dose NCA requires pre-dose rows that are BLQ or zero"));
+                return Err(format!("a quantifiable pre-dose concentration {c} at time {t}; single-dose NCA requires pre-dose rows that are BLQ or zero; drop the row at or before the dose time (for iv_bolus, C0 is back-extrapolated from the post-dose samples) or mark it BLQ"));
             }
             roles.push((*t, if *b { Value::Null } else { json!(c) }, *b, "predose"));
         }

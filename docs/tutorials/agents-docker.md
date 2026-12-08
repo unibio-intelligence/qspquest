@@ -21,7 +21,7 @@ docker pull ghcr.io/unibio-intelligence/qspquest-mcp:latest
 ```
 
 Use `:latest` for the newest release, or pin a version such as
-`ghcr.io/unibio-intelligence/qspquest-mcp:0.1.1`. The image includes a small
+`ghcr.io/unibio-intelligence/qspquest-mcp:0.2.0`. The image includes a small
 synthetic model, so this first run needs no model library or additional
 arguments.
 

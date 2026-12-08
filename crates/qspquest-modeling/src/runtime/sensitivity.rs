@@ -8,6 +8,7 @@ pub use units::{
     UnitCompiledSensitivityReadouts, UnitSensitivityReadout,
 };
 mod forward;
+pub(crate) use forward::smooth as smooth_expression;
 mod readouts;
 pub use derived::{DerivedBinding, ResolvedBindings};
 pub use forward::{BoundForwardSensitivity, CompiledForwardSensitivity};
@@ -41,7 +42,15 @@ impl CompiledSensitivity {
         definition: &ModelDefinition,
         parameters: &[String],
     ) -> Result<Arc<Self>, Error> {
-        let primal = CompiledModel::compile(definition)?;
+        Self::compile_mode(definition, parameters, false)
+    }
+
+    fn compile_mode(
+        definition: &ModelDefinition,
+        parameters: &[String],
+        expanded: bool,
+    ) -> Result<Arc<Self>, Error> {
+        let primal = CompiledModel::compile_internal(definition, expanded)?;
         let unique: std::collections::BTreeSet<_> = parameters.iter().collect();
         if parameters.is_empty()
             || parameters.len() > 32
@@ -75,7 +84,7 @@ impl CompiledSensitivity {
         }));
         let mut instructions = 0usize;
         let mut compile = |expr: &Expr, symbols: &[Symbol], name: &str| -> Result<Program, Error> {
-            let program = Program::derivative(expr, symbols, name)?;
+            let program = Program::derivative_internal(expr, symbols, name, expanded)?;
             instructions = instructions
                 .checked_add(program.instruction_count())
                 .ok_or_else(|| invalid("sensitivity instruction count overflow"))?;
@@ -280,4 +289,5 @@ impl BoundSensitivity {
 }
 
 mod unit_derived;
+pub(crate) use unit_derived::resolve_unit_bindings_mode;
 pub use unit_derived::{resolve_unit_bindings, UnitDerivedBinding};

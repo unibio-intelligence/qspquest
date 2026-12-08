@@ -309,52 +309,64 @@
       "qspquest://schema/scan-plan"
     ],
     [
-      3301,
-      3309,
+      3588,
+      3596,
       "units.md",
       "qspquest://guide/units"
     ],
     [
-      5749,
-      5775,
+      6036,
+      6062,
       "../docs/PARAMETER-SCANS.md",
       "qspquest://documentation/files/docs/PARAMETER-SCANS.md"
     ],
     [
-      6252,
-      6287,
+      6539,
+      6574,
       "schema/sensitivity-plan.schema.json",
       "qspquest://schema/sensitivity-plan"
     ],
     [
-      8534,
-      8576,
+      8821,
+      8863,
       "schema/gaussian-objective-plan.schema.json",
       "qspquest://schema/gaussian-objective-plan"
     ],
     [
-      21485,
-      21515,
+      21772,
+      21802,
       "schema/fit-request.schema.json",
       "qspquest://schema/fit"
     ],
     [
-      21542,
-      21569,
+      21829,
+      21856,
       "schema/fit-plan.schema.json",
       "qspquest://schema/fit-plan"
     ],
     [
-      28512,
-      28546,
+      28799,
+      28833,
       "schema/scalar-fit-plan.schema.json",
       "qspquest://schema/scalar-fit-plan"
     ],
     [
-      33056,
-      33088,
+      33343,
+      33375,
       "schema/periodic-plan.schema.json",
       "qspquest://schema/periodic-plan"
+    ],
+    [
+      34850,
+      34884,
+      "schema/adjoint-request.schema.json",
+      "qspquest://schema/adjoint-request"
+    ],
+    [
+      35299,
+      35332,
+      "schema/adjoint-result.schema.json",
+      "qspquest://schema/adjoint-result"
     ]
   ],
   "qspquest://guide/results": [

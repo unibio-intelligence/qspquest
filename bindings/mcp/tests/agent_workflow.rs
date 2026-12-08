@@ -307,6 +307,33 @@ async fn friendly_individual_fit_recovers_clearance_from_timed_observations() {
         "parameters_to_fit":[{"parameter":"cl","lower":q(0.05,"L/d"),"upper":q(2.0,"L/d")}],
         "observations":[observations[0].clone(), json!({"row":1,"output":"cp","value":q(1.0,"mg/L"),"error":{"additive_sd":q(0.01,"mg/L"),"proportional_sd":0.0}})]})).await;
     assert_eq!(mixed["error"]["expression"], "/observations", "{mixed}");
+    // One observation cannot identify two parameters; a stopped optimizer must not read as a result.
+    let underdetermined = call(&client, "fit_individual", json!({"model":{"source":SOURCE},"end":q(10.0,"d"),"doses":doses,
+        "parameters_to_fit":[{"parameter":"cl","lower":q(0.05,"L/d"),"upper":q(2.0,"L/d")},{"parameter":"v","lower":q(1.0,"L"),"upper":q(10.0,"L")}],
+        "observations":[observations[0].clone()]})).await;
+    assert!(underdetermined["error"].is_null(), "{underdetermined}");
+    let warning = underdetermined["scientific_status"]["warnings"][0]
+        .as_str()
+        .unwrap_or_default();
+    assert!(
+        warning.contains("Underdetermined fit: 1 observation(s) for 2 fitted parameters"),
+        "{underdetermined}"
+    );
+    // A Gaussian prior constrains its parameter, leaving one observation for one unconstrained parameter.
+    let mut native = underdetermined["effective_request"].clone();
+    native["problem"]["request"]["objective"]["priors"] =
+        json!([{"parameter":"v","mean":q(5.0,"L"),"sd":q(1.0,"L")}]);
+    let priored = call(
+        &client,
+        "fit_individual",
+        json!({"model":{"source":SOURCE},"fit_request":native}),
+    )
+    .await;
+    assert!(
+        priored["error"].is_null() && priored["scientific_status"]["warnings"].is_null(),
+        "{priored}"
+    );
+    assert!(fit["scientific_status"]["warnings"].is_null(), "{fit}");
     client.cancel().await.unwrap();
     task.abort();
 }

@@ -2,7 +2,8 @@
 """Build a standalone R source archive with the locked QSPQuest workspace.
 
 Installing the archive requires R, a compatible C compiler and Rust/Cargo.
-Cargo downloads locked upstream dependencies during the first installation.
+The CRAN archive bundles Cargo's locked dependencies. Both archives include
+the HTML vignette and its executable R examples.
 """
 import argparse
 import hashlib
@@ -16,7 +17,29 @@ import tarfile
 import tomllib
 
 
-def prepare(root, destination):
+VIGNETTE = "dose-simulation-and-fitting.Rhtml"
+
+
+def build_vignette(package, r):
+    """Weave and tangle the vignette into inst/doc and write R's vignette index."""
+    subprocess.run(
+        [r, "--vanilla", "--slave", "-e",
+         'source("R/vignette.R"); file <- commandArgs(TRUE)[1L]; '
+         'version <- read.dcf("DESCRIPTION", fields = "Version")[1L]; '
+         '.weave_vignette(file, output_dir = "inst/doc", version = version); '
+         '.tangle_vignette(file, output_dir = "inst/doc"); '
+         'info <- tools::vignetteInfo(file); name <- tools::file_path_sans_ext(info$file); '
+         'index <- data.frame(File = info$file, Title = info$title, '
+         'PDF = paste0(name, ".html"), R = paste0(name, ".R"), stringsAsFactors = FALSE); '
+         'index$Depends <- list(info$depends); index$Keywords <- list(info$keywords); '
+         'dir.create("build"); saveRDS(index, "build/vignette.rds", version = 2L)',
+         "--args", f"vignettes/{VIGNETTE}"],
+        cwd=package,
+        check=True,
+    )
+
+
+def prepare(root, destination, r="R"):
     destination.mkdir(parents=True, exist_ok=False)
     package = destination / "qspquest"
     package.mkdir()
@@ -36,6 +59,9 @@ def prepare(root, destination):
             copy(source, package / directory / source.name)
     if (root / "bindings/r/inst").is_dir():
         shutil.copytree(root / "bindings/r/inst", package / "inst", dirs_exist_ok=True)
+    copy(root / "bindings/r/vignettes" / VIGNETTE, package / "vignettes" / VIGNETTE)
+    copy(package / "vignettes" / VIGNETTE, package / "inst/doc" / VIGNETTE)
+    build_vignette(package, r)
     for name in ("profiled-proportional.qsp", "profiled-proportional-fit.json"):
         source = root / "docs/examples" / name
         if source.is_file():
@@ -140,9 +166,9 @@ def copyright_holders(folder):
     return holders
 
 
-def prepare_cran(root, destination, cargo="cargo"):
+def prepare_cran(root, destination, cargo="cargo", r="R"):
     """Assemble an offline R package from the locked, selected engine sources."""
-    package = prepare(root, destination)
+    package = prepare(root, destination, r)
     binding = root / "bindings/r"
     engine = package / "src/engine"
     for name in ("configure", "cleanup", "src/Makevars.in"):
@@ -298,10 +324,7 @@ if __name__ == "__main__":
     parser.add_argument("--cargo", default="cargo")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
-    package = (prepare_cran(root, args.destination.resolve(), args.cargo) if args.cran
-               else prepare(root, args.destination.resolve()))
-    subprocess.run(
-        [args.r, "CMD", "build", "--no-build-vignettes", str(package)],
-        cwd=package.parent,
-        check=True,
-    )
+    package = (prepare_cran(root, args.destination.resolve(), args.cargo, args.r)
+               if args.cran else prepare(root, args.destination.resolve(), args.r))
+    subprocess.run([args.r, "CMD", "build", "--no-build-vignettes", str(package)],
+                   cwd=package.parent, check=True)

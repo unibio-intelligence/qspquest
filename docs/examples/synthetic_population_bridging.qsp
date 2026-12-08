@@ -1,0 +1,28 @@
+model synthetic_population_bridging
+time_unit = d
+description = "Synthetic linear IV pharmacokinetics with allometric scaling"
+parameters
+  reference_weight = 80 [kg] fixed
+  reference_clearance = 1.2 [L/d] fixed
+  reference_volume = 6 [L] fixed
+covariates
+  body_weight [kg] constant default 80 [kg]
+  clearance_multiplier [1] constant default 1 [1]
+individual
+  weight_ratio = body_weight / reference_weight
+  clearance = reference_clearance * weight_ratio^0.75 * clearance_multiplier
+  volume = reference_volume * weight_ratio
+definitions
+  serum = central / volume
+states
+  central = 0 [mg]
+  cumulative_exposure = 0 [mg.d/L]
+dynamics
+  d/dt(central) = input_central - clearance * serum
+  d/dt(cumulative_exposure) = serum
+dosing
+  central [mg] = 1
+outputs
+  concentration = serum [mg/L]
+  auc = cumulative_exposure [mg.d/L]
+end

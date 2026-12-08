@@ -1,0 +1,245 @@
+<!doctype html>
+<!--
+%\VignetteIndexEntry{Simulate a dose and fit concentrations from CSV}
+%\VignetteEngine{qspquest::html}
+%\VignetteEncoding{UTF-8}
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulate a dose and fit concentrations from CSV</title>
+<style>
+body { max-width: 48rem; margin: 3rem auto; padding: 0 1.25rem;
+       font: 1rem/1.6 system-ui, sans-serif; color: #192534; background: white; }
+h1, h2 { line-height: 1.2; }
+h1 { font-size: clamp(2rem, 5vw, 2.6rem); margin: .3em 0 .7em; }
+h2 { margin-top: 2em; }
+pre { padding: 1rem; background: #f2f5fa; border-radius: .4rem; overflow-x: auto; }
+code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .9em; }
+.version, figcaption { color: #47566a; }
+figure { margin: 1.5rem 0 0; }
+svg { display: block; width: 100%; max-width: 30rem; }
+</style>
+</head>
+<body>
+<main>
+<header>
+<p class="version">QSPQuest @QSPQUEST_VERSION@</p>
+<h1>Simulate a dose and fit concentrations from CSV</h1>
+</header>
+
+<p>Fit clearance in a one-compartment pharmacokinetic model using synthetic
+concentrations. All calculations run locally with the installed R package.
+This workflow uses QSPQuest 0.1.2 or later and base R graphics.</p>
+
+<p>For source installation on Linux or macOS, use a C compiler compatible with
+R, Cargo, and rustc 1.89 or newer. From the directory containing the matching R
+archive, install the package and open its vignette.</p>
+
+<pre><code>
+install.packages("jsonlite", repos = "https://cloud.r-project.org")
+install.packages("qspquest_0.1.2.tar.gz", repos = NULL, type = "source")
+vignette("dose-simulation-and-fitting", package = "qspquest")
+</code></pre>
+
+<p>With the matching package installed, run the remaining examples in order
+in one R session.</p>
+
+<h2>Simulate a 6 mg bolus</h2>
+
+<p>The model stores the central amount in mg and reports concentration
+<code>cp</code> in mg/L. It starts with clearance 0.3 L/h and fixed volume
+3 L. The dosing declaration allows a bolus into <code>central</code>.</p>
+
+<pre><code class="r-example">
+library(qspquest)
+
+model &lt;- compile_model("model one_compartment
+time_unit = h
+parameters
+  cl = 0.3 [L/h] log
+  v = 3 [L] log
+states
+  central = 0 [mg]
+dynamics
+  d/dt(central) = -cl / v * central
+outputs
+  cp = central / v [mg/L]
+dosing
+  central [mg] = 1
+end")
+</code></pre><!-- end R -->
+
+<p>Request both sides of the event at 0 h. The pre-dose concentration is
+zero and the post-dose concentration is 2 mg/L. Later concentrations
+follow <var>2 exp(−0.1t)</var> mg/L for time <var>t</var> in hours.</p>
+
+<pre><code class="r-example">
+q &lt;- function(value, unit) list(value = value, unit = unit)
+times &lt;- c(0, 1, 2, 4, 8, 12)
+observation_points &lt;- c(
+  list(list(time = q(0, "h"), side = "pre")),
+  lapply(times, function(t) list(time = q(t, "h"), side = "post"))
+)
+run &lt;- run_request(
+  end = 12, time_unit = "h", observations = observation_points,
+  administrations = list(bolus_dose("central", time = 0, amount = 6,
+                                    time_unit = "h", amount_unit = "mg"))
+)
+trajectory &lt;- result_data_frame(simulate_model(model, run))
+expected &lt;- ifelse(trajectory$SIDE == "pre", 0, 2 * exp(-0.1 * trajectory$TIME))
+stopifnot(identical(head(trajectory$SIDE, 2), c("pre", "post")),
+          all(trajectory$UNIT == "mg/L"),
+          max(abs(trajectory$VALUE - expected)) &lt; 1e-6)
+trajectory
+</code></pre><!-- end R -->
+
+<h2>Read dose and observation rows from CSV</h2>
+
+<p>Create a small CSV to practice the same import you would use for your
+own file. Keep character IDs to preserve leading zeros.
+<code>EVID = 1</code> marks a dose and <code>EVID = 0</code> marks a measurement.
+<code>MDV = 1</code> indicates a missing dependent value. Give dose rows
+a positive <code>AMT</code> and set it to zero on observation rows.</p>
+
+<pre><code class="r-example">
+csv &lt;- tempfile(fileext = ".csv")
+writeLines(c(
+  "ID,TIME,EVID,CMT,AMT,MDV,DV",
+  "001,0,1,1,6,1,NA",
+  "001,0,0,2,0,0,2.00",
+  "001,1,0,2,0,0,1.66",
+  "001,2,0,2,0,0,1.31",
+  "001,4,0,2,0,0,0.91",
+  "001,8,0,2,0,0,0.39",
+  "001,12,0,2,0,0,0.19"
+), csv)
+records &lt;- read.csv(csv, colClasses = c(ID = "character"))
+unlink(csv)
+</code></pre><!-- end R -->
+
+<p>Map dose compartment 1 to <code>central</code>. The CSV supplies the dose
+and observation schedules, so pass an empty run template with an explicit
+12 h horizon. A time-zero measurement uses the post-dose value because
+<code>observation_side</code> is set to <code>post</code>. This setting applies
+to all observation rows, regardless of their order in the file.</p>
+
+<pre><code class="r-example">
+dataset &lt;- nonmem_requests(
+  records, run_request(end = 12, time_unit = "h"),
+  compartments = c("1" = "central"), time_unit = "h", amount_unit = "mg",
+  observation_side = "post"
+)
+</code></pre><!-- end R -->
+
+<h2>Fit clearance and check the predictions</h2>
+
+<p>Estimate clearance between 0.05 and 1.2 L/h. Supply its sensitivity
+tolerance in state units per parameter unit, here mg divided by L/h.
+Map observation compartment 2 to <code>cp</code>, with an additive
+measurement SD of 0.05 mg/L. The optimizer estimates clearance while
+volume and the measurement SD stay fixed.</p>
+
+<pre><code class="r-example">
+template &lt;- individual_fit_request(
+  bounds = list(list(parameter = "cl", lower = q(0.05, "L/h"),
+                     upper = q(1.2, "L/h"))),
+  derivative_absolute_tolerances = list(cl = list(central = q(1e-9, "mg.h/L")))
+)
+endpoints &lt;- list("2" = list(
+  output = "cp", value_unit = "mg/L",
+  error = list(additive_sd = q(0.05, "mg/L"), proportional_sd = 0)
+))
+prepared &lt;- individual_fit_data_requests(dataset, template, endpoints)
+fitted &lt;- fit_individual_data(model, prepared)
+estimates &lt;- fit_parameter_data_frame(fitted)
+estimates
+stopifnot(all(estimates$STATUS == "converged"),
+          abs(estimates$ESTIMATE - 0.6) &lt; 0.03)
+predictions &lt;- fit_observation_data_frame(model, fitted)
+stopifnot(isTRUE(all.equal(predictions$SOURCE_ROW, 2:7)),
+          all(predictions$DV_UNIT == predictions$PRED_UNIT),
+          all(is.finite(predictions$RESID)))
+predictions[c("ID", "SOURCE_ROW", "TIME", "DV", "PRED", "RESID")]
+</code></pre><!-- end R -->
+
+<p>Expect a converged clearance estimate near 0.60 L/h. The prediction table
+uses one-based <code>SOURCE_ROW</code> indices into the imported data frame.
+Each residual is observed minus predicted concentration in mg/L.</p>
+
+<pre><code class="r-example">
+limits &lt;- range(c(predictions$PRED, predictions$DV))
+plot(predictions$PRED, predictions$DV, pch = 19, asp = 1,
+     xlim = limits, ylim = limits,
+     xlab = "Predicted concentration (mg/L)",
+     ylab = "Observed concentration (mg/L)")
+abline(0, 1, lty = 2)
+</code></pre><!-- end R -->
+
+<figure>
+<svg viewBox="0 0 465 410" role="img" aria-labelledby="plot-title plot-description"
+     xmlns="http://www.w3.org/2000/svg">
+<title id="plot-title">Observed versus predicted concentrations</title>
+<desc id="plot-description">Six points lie close to the equality line. Both axes are in mg/L.</desc>
+<path d="M76 20 V340 H396" fill="none" stroke="#273447"/>
+<path d="M76 340 L396 20" fill="none" stroke="#64748b" stroke-dasharray="5 5"/>
+<g fill="#273447" font-family="system-ui, sans-serif" font-size="13">
+<text x="76" y="361" text-anchor="middle">0</text>
+<text x="66" y="344" text-anchor="end">0</text>
+<text x="156" y="361" text-anchor="middle">0.5</text>
+<text x="66" y="264" text-anchor="end">0.5</text>
+<text x="236" y="361" text-anchor="middle">1</text>
+<text x="66" y="184" text-anchor="end">1</text>
+<text x="316" y="361" text-anchor="middle">1.5</text>
+<text x="66" y="104" text-anchor="end">1.5</text>
+<text x="396" y="361" text-anchor="middle">2</text>
+<text x="66" y="24" text-anchor="end">2</text>
+<text x="236" y="391" text-anchor="middle">Predicted concentration (mg/L)</text>
+<text transform="translate(23 180) rotate(-90)" text-anchor="middle">Observed concentration (mg/L)</text>
+</g>
+<g fill="#1b5da3" stroke="white" stroke-width="1.5">
+<circle cx="396.0" cy="20.0" r="5.5"/>
+<circle cx="337.8" cy="74.4" r="5.5"/>
+<circle cx="290.2" cy="130.4" r="5.5"/>
+<circle cx="219.3" cy="194.4" r="5.5"/>
+<circle cx="140.2" cy="277.6" r="5.5"/>
+<circle cx="104.8" cy="309.6" r="5.5"/>
+</g>
+</svg>
+<figcaption>Observed and predicted concentrations for the six synthetic CSV rows.</figcaption>
+</figure>
+
+<p>The diagonal marks equality. A point above the line has a positive
+residual. These are predictions at the observations used to fit the model.
+Use independent data to assess predictive performance.</p>
+
+<h2>Adapt the workflow</h2>
+
+<ul>
+<li>Set the run horizon at or after the last dose or observation. Use
+  the model's dosing target and verify the time, amount, and concentration
+  units. Residuals use the prediction unit. Convert observed and predicted
+  values to a common unit before plotting them on the same scale.
+</li>
+<li>Use <code>MDV = 1</code> for missing measurements and map compartment
+  codes explicitly. Use the uppercase column names shown above. Extra
+  columns such as <code>WT</code> stay in the source data. Supply covariates
+  through the template. Included observations flagged by <code>CENS</code>,
+  <code>BLQ</code>, <code>BLOQ</code> or <code>BQL</code> are rejected, as are
+  columns this adapter does not apply, such as <code>DUR</code> and
+  <code>DVID</code>; see <code>?nonmem_requests</code>.
+</li>
+<li>Check the fit status and whether the estimate sits at a bound.
+  The fitted clearance is a single-subject point estimate with fixed
+  error settings.
+</li>
+</ul>
+
+<p>See <code>?run_request</code>, <code>?individual_fit_request</code>, and
+<code>?nonmem_requests</code> for the supported request fields and CSV
+record semantics.</p>
+
+</main>
+</body>
+</html>

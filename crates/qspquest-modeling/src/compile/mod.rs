@@ -97,7 +97,12 @@ fn error(code: ErrorCode, message: impl Into<String>, path: &str) -> Error {
     e.expression = Some(path.into());
     e
 }
-fn check_size(expr: &Expr, depth: usize, nodes: &mut usize, limit: usize) -> Result<(), Error> {
+pub(crate) fn check_size(
+    expr: &Expr,
+    depth: usize,
+    nodes: &mut usize,
+    limit: usize,
+) -> Result<(), Error> {
     *nodes += 1;
     if depth > (if limit > 256 { 128 } else { 32 }) || *nodes > limit {
         return Err(error(

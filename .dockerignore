@@ -39,6 +39,8 @@
 !bindings/r/R/**
 !bindings/r/man/
 !bindings/r/man/**
+!bindings/r/vignettes/
+!bindings/r/vignettes/dose-simulation-and-fitting.Rhtml
 !bindings/r/src/entrypoint.c
 !bindings/r/src/Makevars
 !bindings/python/python/
@@ -129,6 +131,8 @@
 !spec/run-results.md
 !spec/schema/
 !spec/schema/README.md
+!spec/schema/adjoint-request.schema.json
+!spec/schema/adjoint-result.schema.json
 !spec/schema/capability-catalog.schema.json
 !spec/schema/cycle-iteration-request.schema.json
 !spec/schema/cycle-iteration-result.schema.json

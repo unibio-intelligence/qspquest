@@ -40,8 +40,7 @@ Connect your client to `http://127.0.0.1:8080/mcp`, or follow the
 | Docker (CLI, notebook, R) | Docker Engine or Desktop with Compose | [Docker setup](site/containers.md) |
 | Docker, all-in-one | Docker Engine or Desktop | [All-in-one image](site/containers.md#use-the-all-in-one-image) |
 
-QSPQuest is not yet published to CRAN or R-universe. The source routes below
-need the complete source checkout. If needed, obtain it with:
+To use the source checkout routes below, clone the full project:
 
 ```sh
 git clone https://github.com/unibio-intelligence/qspquest.git
@@ -97,12 +96,12 @@ file are attached to the matching
 Check a downloaded file's signed origin with GitHub CLI:
 
 ```sh
-gh attestation verify qspquest-0.1.1-cp310-abi3-macosx_11_0_arm64.whl \
+gh attestation verify qspquest-0.2.0-cp310-abi3-macosx_11_0_arm64.whl \
   --repo unibio-intelligence/qspquest
 ```
 
 The MCP image carries the same attestations; verify it with
-`gh attestation verify oci://ghcr.io/unibio-intelligence/qspquest-mcp:0.1.1 --repo unibio-intelligence/qspquest`.
+`gh attestation verify oci://ghcr.io/unibio-intelligence/qspquest-mcp:0.2.0 --repo unibio-intelligence/qspquest`.
 The all-in-one image, published from releases after 0.1.0, is verified the same
 way with `oci://ghcr.io/unibio-intelligence/qspquest:<version>`.
 [Release verification](release-verification.md) also covers the checksum list
@@ -131,7 +130,7 @@ and writes six result files to `developer-results/`; use a new directory name fo
 each run. No separate model library or analysis packages are needed.
 
 If you already have the matching Python source archive, replace `pip install .`
-with `python -m pip install ./qspquest-0.1.1.tar.gz`.
+with `python -m pip install ./qspquest-0.2.0.tar.gz`.
 
 ### Optional dependencies
 
@@ -160,15 +159,23 @@ The [oral pharmacokinetic (PK) tutorial](tutorials/oral-pk-analysis.md) includes
 synthetic data and a complete fitting workflow. The [Python guide](PYTHON-USER-GUIDE.md) covers the
 public API; the [synthetic notebook](tutorials/synthetic.ipynb) needs no external data.
 For downloaded packages, attach the same extras to the local filename, such as
-`'./qspquest-0.1.1.tar.gz[notebook,interchange]'`.
+`'./qspquest-0.2.0.tar.gz[notebook,interchange]'`.
 
 ## R
 
-Install R, a compatible C compiler and Rust 1.89 or newer with Cargo first. The
-minimum supported Rust version (1.89) is declared in the crate manifests and
-in the R package `DESCRIPTION`; release builds are tested with Rust 1.98.1. On
-macOS, use a compiler and SDK compatible with your R distribution. Windows
-source installation requires compatible R build tools and is not yet verified.
+These instructions install version 0.1.2 of the QSPQuest R package on Linux
+and macOS. The R package is versioned separately; the Python package and CLI
+described above are version 0.2.0. CRAN provides the earlier R package 0.1.0
+for Linux and macOS, so `install.packages("qspquest")` installs 0.1.0, not
+0.1.2. Use the [matching source archive](#install-a-downloaded-source-archive)
+for the installed vignette, or [install from a checkout](#install-from-a-checkout)
+for the R API. On Windows, build the
+[Linux R Docker image](site/containers.md#use-r-in-docker) from the matching
+source checkout.
+
+For source installation on Linux or macOS, install a compatible C compiler
+and Rust 1.89 or newer with Cargo first. Release builds are tested with
+Rust 1.98.1. On macOS, use a compiler and SDK compatible with your R distribution.
 Use `jsonlite` 2.0.0 or newer; older releases can round numeric request values.
 
 ### Install from a checkout
@@ -181,9 +188,10 @@ R CMD INSTALL bindings/r
 Rscript -e 'library(qspquest); print(packageVersion("qspquest"))'
 ```
 
-Expected version: `0.1.1`. Keep the complete checkout for the source build;
+Expected version: `0.1.2`. Keep the complete checkout for the source build;
 copying only `bindings/r` is insufficient. The
 [R quickstart](R-USER-GUIDE.md#quickstart) runs a complete model.
+For the installed vignette, use a source archive prepared as described below.
 
 ### Install a downloaded source archive
 
@@ -195,27 +203,30 @@ mkdir -p "$HOME/R/qspquest-library"
 export R_LIBS_USER="$HOME/R/qspquest-library"
 export R_HOME="$(R RHOME)"
 Rscript -e 'install.packages("jsonlite", repos="https://cloud.r-project.org")'
-R CMD INSTALL --library="$R_LIBS_USER" ./qspquest_0.1.1.tar.gz
+R CMD INSTALL --library="$R_LIBS_USER" ./qspquest_0.1.2.tar.gz
 Rscript -e 'library(qspquest); print(packageVersion("qspquest"))'
 ```
 
-Expected version: `0.1.1`. Cargo downloads the locked dependencies as needed;
+Expected version: `0.1.2`. Cargo downloads the locked dependencies as needed;
 you do not need to run `cargo fetch` separately. The package links to your R
-runtime, which must remain installed.
+runtime, which must remain installed. Open the installed tutorial from R with
+`vignette("dose-simulation-and-fitting", package = "qspquest")`.
 
-For an offline Linux/macOS CRAN candidate, build the archive from the complete
-checkout with `python3 scripts/prepare-r-source.py /tmp/qspquest-cran --cran`.
+For an offline Linux/macOS CRAN candidate, make the locked dependencies
+available in the Cargo cache. From the complete checkout run
+`python3 scripts/prepare-r-source.py /tmp/qspquest-cran --cran`.
 That variant includes locked Rust dependency sources and legal notices, checks
 Cargo and rustc versions, and compiles with at most two jobs. Once `jsonlite`
-is installed, its installation does not need network access. It also installs
-the complete example at `system.file("doc", "quickstart.R", package = "qspquest")`.
+is installed, the archive installs offline. Both R source archives include the
+HTML vignette and the example at
+`system.file("doc", "quickstart.R", package = "qspquest")`.
 
 Alternatively, in R or RStudio, with the archive in the working directory and
 the build tools on `PATH`:
 
 ```r
 install.packages("jsonlite", repos = "https://cloud.r-project.org")
-install.packages("qspquest_0.1.1.tar.gz", repos = NULL, type = "source")
+install.packages("qspquest_0.1.2.tar.gz", repos = NULL, type = "source")
 library(qspquest)
 packageVersion("qspquest")
 ```
@@ -235,7 +246,7 @@ R installation file:
 python3 scripts/prepare-r-source.py /tmp/qspquest-r-source
 ```
 
-The output is `/tmp/qspquest-r-source/qspquest_0.1.1.tar.gz`. For a direct
+The output is `/tmp/qspquest-r-source/qspquest_0.1.2.tar.gz`. For a direct
 checkout installation, use `R CMD INSTALL bindings/r` from the checkout root;
 copying only `bindings/r` is insufficient.
 
@@ -266,14 +277,13 @@ gives one example for each entry point.
 `pip install qspquest` downloads the matching wheel from PyPI. To install a file
 downloaded from the GitHub release instead (for example on an offline machine),
 pass its path to `pip`. R users install the separate R source archive with
-`R CMD INSTALL` or `install.packages`; `install.packages("qspquest")` does not
-install this release.
+`R CMD INSTALL` or `install.packages` and a local file path.
 
 | Installation file | Use | Build tools |
 | --- | --- | --- |
-| `qspquest-0.1.1-cp310-abi3-macosx_11_0_arm64.whl` | CPython 3.10+ on macOS Apple Silicon | None |
-| `qspquest-0.1.1.tar.gz` | Python source installation | Rust 1.89 or newer, Cargo and a native compiler |
-| `qspquest_0.1.1.tar.gz` | R source installation | R, its compatible C compiler, Rust 1.89 or newer and Cargo |
+| `qspquest-0.2.0-cp310-abi3-macosx_11_0_arm64.whl` | CPython 3.10+ on macOS Apple Silicon | None |
+| `qspquest-0.2.0.tar.gz` | Python source installation | Rust 1.89 or newer, Cargo and a native compiler |
+| `qspquest_0.1.2.tar.gz` | R source installation | R, its compatible C compiler, Rust 1.89 or newer and Cargo |
 
 The hyphenated `.tar.gz` is the Python package; the underscored archive is the R
 package. Neither is the complete project archive `archives/qspquest.tar.gz`.
@@ -287,14 +297,14 @@ wheel:
 ```sh
 python3 -m venv .venv
 . .venv/bin/activate
-python -m pip install ./qspquest-0.1.1-cp310-abi3-macosx_11_0_arm64.whl
+python -m pip install ./qspquest-0.2.0-cp310-abi3-macosx_11_0_arm64.whl
 qspquest-doctor --json
 python -c "import qspquest; print(qspquest.__version__)"
 ```
 
 On Windows PowerShell, activate with `.venv\Scripts\Activate.ps1`; the macOS
 wheel cannot be installed on Windows or Linux. Use the wheel matching your
-platform from the [wheel table](#python-wheels), or the source route below. Expected version: `0.1.1`.
+platform from the [wheel table](#python-wheels), or the source route below. Expected version: `0.2.0`.
 The doctor runs a small analytic model and reports its checks. To confirm the
 wheel was built from the matching source, save the report and run the checker
 from the extracted complete QSPQuest source archive:
