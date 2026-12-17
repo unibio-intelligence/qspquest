@@ -177,6 +177,18 @@ def scientific_status(answer):
             "Calculation completed",
             "The requested calculation completed within its declared contract.",
         ),
+        "diagnostics_passed": (
+            "Posterior diagnostics passed",
+            "R-hat and effective sample sizes met their thresholds across chains. This does not prove convergence.",
+        ),
+        "diagnostics_failed": (
+            "Posterior diagnostics failed",
+            "The draws and percentiles are unreliable and parameter_draws is empty. Read the warnings before rerunning.",
+        ),
+        "candidate_limit": (
+            "Too few plausible patients",
+            "The search stopped at max_candidates before reaching the requested count. The population is partial.",
+        ),
     }
     title, message = meanings.get(
         status,
@@ -210,13 +222,18 @@ def scientific_status(answer):
         )
     if str(answer.get("schema", "")).startswith("qspquest.vpc/") and answer.get("failed_replicates", 0):
         warnings.append("Failed VPC replicates remain in the denominator. Confidence intervals are suppressed; successful-draw summaries are diagnostic only.")
+    # Native analysis warnings (excluded samples, uncalibrated draws, failed
+    # diagnostics) qualify the result as much as the status does.
+    for warning in answer.get("warnings") or []:
+        if isinstance(warning, str) and warning not in warnings:
+            warnings.append(warning)
     return {
         "status": status,
         "title": title,
         "message": message,
         "interpretation": (
             "Exploratory estimates only."
-            if status not in ("converged", "complete")
+            if status not in ("converged", "complete", "diagnostics_passed")
             else "Interpret within the model, design and method's validated scope."
         ),
         "warnings": warnings,
@@ -229,10 +246,19 @@ class AnalysisResult(dict):
     def summary(self):
         status = scientific_status(self)
         lines = [status["title"] + ": " + status["message"]] + status["warnings"]
-        lines += [
-            f"{name}: {q['value']:.6g} {q['unit']}"
-            for name, q in self.get("parameters", {}).items()
-        ]
+        parameters = self.get("parameters", {})
+        if isinstance(parameters, dict):
+            lines += [
+                f"{name}: {q['value']:.6g} {q['unit']}"
+                for name, q in parameters.items()
+            ]
+        else:
+            # Sampled operations list parameter distributions, not estimates.
+            lines += [
+                f"{p['name']}: {p['distribution']['kind']} on "
+                f"[{p['lower']:.6g}, {p['upper']:.6g}] {p['unit']}"
+                for p in parameters
+            ]
         if "iterations" in self:
             lines.append(
                 f"Iterations: {self['iterations']}; simulations: {self.get('simulations','unknown')}"

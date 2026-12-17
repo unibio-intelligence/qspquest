@@ -339,6 +339,95 @@ impl Server {
                 .as_array()
                 .is_some_and(|members| members.iter().any(|m| filled(&m["result"]["readouts"])))
     }
+    /// One reduction step for an analysis response over the inline budget,
+    /// or `None` when nothing is left to drop or the full record is retained
+    /// elsewhere. Steps, least useful first: the per-draw arrays, the request
+    /// echo (its hash stays), every table but status, diagnostics,
+    /// calibration, warnings and identity, then warnings beyond the first
+    /// [`INLINE_WARNINGS`]. Each omission is listed in `omitted_inline`.
+    fn reduce_analysis(value: &Value) -> Option<Value> {
+        const INLINE_WARNINGS: usize = 20;
+        const BULKY: [&str; 3] = ["virtual_patients", "parameter_draws", "chain_records"];
+        const ESSENTIAL: [&str; 13] = [
+            "schema",
+            "status",
+            "method",
+            "seed",
+            "simulations",
+            "diagnostics",
+            "calibration",
+            "warnings",
+            "warnings_omitted",
+            "interpretation",
+            "identity",
+            "omitted_inline",
+            "omitted_inline_notice",
+        ];
+        let analysis = value.get("analysis")?.as_object()?;
+        if value.get("error").is_some() || !value["full_result_resource"].is_null() {
+            return None;
+        }
+        let present = |key: &str| analysis.get(key).is_some_and(|v| !v.is_null());
+        let mut reduced = value.clone();
+        let mut omitted: Vec<String> = Vec::new();
+        let bulky: Vec<&str> = BULKY.into_iter().filter(|k| present(k)).collect();
+        let tables: Vec<String> = analysis
+            .iter()
+            .filter(|(key, v)| !v.is_null() && !ESSENTIAL.contains(&key.as_str()))
+            .map(|(key, _)| key.clone())
+            .collect();
+        let warnings = analysis
+            .get("warnings")
+            .and_then(Value::as_array)
+            .map_or(0, Vec::len);
+        if !bulky.is_empty() {
+            for key in bulky {
+                reduced["analysis"].as_object_mut()?.remove(key);
+                omitted.push(key.to_string());
+            }
+        } else if value.get("effective_request").is_some_and(|r| !r.is_null()) {
+            reduced.as_object_mut()?.remove("effective_request");
+            reduced["effective_request_omitted"] = json!("The request echo exceeds the inline response budget and was omitted; effective_request_hash identifies it.");
+            omitted.push("effective_request".into());
+        } else if !tables.is_empty() {
+            for key in &tables {
+                reduced["analysis"].as_object_mut()?.remove(key);
+            }
+            omitted.extend(tables);
+        } else if warnings > 0 {
+            // At most INLINE_WARNINGS, then halved while a few long warnings
+            // still exceed the budget; the count covers every one dropped.
+            let keep = if warnings > INLINE_WARNINGS {
+                INLINE_WARNINGS
+            } else {
+                warnings / 2
+            };
+            let before = analysis
+                .get("warnings_omitted")
+                .and_then(Value::as_u64)
+                .unwrap_or(0);
+            reduced["analysis"]["warnings"]
+                .as_array_mut()?
+                .truncate(keep);
+            reduced["analysis"]["warnings_omitted"] = json!(before + (warnings - keep) as u64);
+            if before == 0 {
+                omitted.push("warnings".into());
+            }
+        } else {
+            return None;
+        }
+        let record = reduced["analysis"].as_object_mut()?;
+        let mut listed: Vec<Value> = record
+            .get("omitted_inline")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        listed.extend(omitted.into_iter().map(Value::from));
+        record.insert("omitted_inline".into(), json!(listed));
+        record.insert("omitted_inline_notice".into(), json!("The listed parts of this result exceed the inline response budget and were omitted (warnings_omitted counts warnings beyond those shown); the status and identity are those of the complete result. To obtain the omitted parts, run locally with --artifact-dir PATH, use a host with artifact storage, or request a smaller analysis."));
+        reduced.as_object_mut()?.remove("contract");
+        Some(reduced)
+    }
     fn response(&self, mut value: Value) -> CallToolResult {
         if !value.is_object() {
             value = json!({"result":value})
@@ -366,6 +455,11 @@ impl Server {
         }
         if serde_json::to_vec(&result).unwrap().len() + 128 > policy::RESPONSE_LIMIT {
             if let Some(v) = &result.structured_content {
+                // An analysis is reduced one step at a time until it fits;
+                // its status and identity are never dropped.
+                if let Some(reduced) = Self::reduce_analysis(v) {
+                    return self.response(reduced);
+                }
                 if v.get("error").is_none()
                     && v["effective_request_hash"].is_string()
                     && !Self::has_inline_readouts(v)
@@ -5257,7 +5351,7 @@ impl Server {
                 .await,
         )
     }
-    #[tool(output_schema = crate::contract::output_schema(), description = "Native analysis workflows from the QSPQuest engine: bounded likelihood fit (fit_data), SAEM population fit (fit_population), visual predictive check, likelihood profile, subject bootstrap, event sensitivities, and exposure_summary or fit_diagnostics on an existing record. Supply a complete qspquest.analysis/v0.2 request with native names and units. Inspect plan_run first: it prepares every embedded run without simulation or random draws and reports required simulations. Hosted calls state max_simulations (at most 500) and run on one worker. For paired population regimen comparisons use compare_regimens with a population block.")]
+    #[tool(output_schema = crate::contract::output_schema(), description = "Native analysis workflows from the QSPQuest engine: bounded likelihood fit (fit_data), SAEM population fit (fit_population), visual predictive check, likelihood profile, subject bootstrap, event sensitivities, Sobol global sensitivity with PRCC (global_sensitivity), virtual population generation and moment calibration (virtual_population), Bayesian posterior sampling with convergence diagnostics (sample_posterior), and exposure_summary or fit_diagnostics on an existing record. Supply a complete qspquest.analysis/v0.2 request with native names and units. Inspect plan_run first: it prepares every embedded run without simulation or random draws and reports required simulations. Hosted calls state max_simulations (at most 500) and run on one worker. For paired population regimen comparisons use compare_regimens with a population block.")]
     async fn analyze(
         &self,
         Parameters(p): Parameters<AnalysisWorkflow>,
@@ -6953,6 +7047,26 @@ mod core_library_response_tests {
             server.plan_invocation("compare_regimens", short).await["error"]["code"],
             "budget"
         );
+        // Parameter draws alone define the subjects; with neither draws nor
+        // omega the subjects would not differ.
+        let mut drawn = population_args();
+        drawn["population"]["omega"] = Value::Null;
+        drawn["population"]["parameter_draws"] =
+            json!([{"cl":{"value":0.2,"unit":"L/h"}},{"cl":{"value":0.4,"unit":"L/h"}}]);
+        let plan = server
+            .plan_invocation("compare_regimens", drawn.clone())
+            .await;
+        assert!(plan["error"].is_null(), "{plan}");
+        drawn["expected_plan_hash"] = plan["plan_hash"].clone();
+        let result = server.execute_comparison(drawn).await;
+        let record = &result["population"]["analysis"];
+        assert_eq!(record["variability"], "parameter_draws_only", "{result}");
+        let mut none = population_args();
+        none["population"].as_object_mut().unwrap().remove("omega");
+        assert_eq!(
+            server.plan_invocation("compare_regimens", none).await["error"]["code"],
+            "population_comparison"
+        );
         let mut csv = population_args();
         csv["save_csv"] = json!("population.csv");
         assert_eq!(
@@ -7787,6 +7901,103 @@ mod core_library_response_tests {
             .unwrap()
             .is_empty());
         assert!(value.get("times").is_none());
+    }
+    #[test]
+    fn oversized_analysis_keeps_its_result_without_the_draw_arrays() {
+        let server = Server::new(Library::fixture().unwrap(), false, policy::Tier::Free, 1);
+        let patients: Vec<Value> = (0..20_000)
+            .map(|i| json!({"id": format!("vp_{i}"), "parameters": {"k": {"value": 0.123456789, "unit": "1/h"}}}))
+            .collect();
+        let response = server.response(json!({
+            "analysis_operation": "virtual_population", "analysis_status": "complete",
+            "effective_request_hash": "synthetic request",
+            "identity": {"backend": "qspquest", "algorithm": "synthetic fixture"},
+            "analysis": {"status": "complete", "summary": {"y": {"mean": 1.0}},
+                         "calibration": {"status": "attained"}, "warnings": ["kept"],
+                         "virtual_patients": patients, "parameter_draws": [{"k": 1}]},
+        }));
+        assert_ne!(response.is_error, Some(true));
+        let value = response.structured_content.unwrap();
+        let analysis = &value["analysis"];
+        assert_eq!(analysis["status"], "complete");
+        assert_eq!(analysis["calibration"]["status"], "attained");
+        assert_eq!(analysis["warnings"], json!(["kept"]));
+        assert!(analysis.get("virtual_patients").is_none());
+        assert_eq!(
+            analysis["omitted_inline"],
+            json!(["virtual_patients", "parameter_draws"])
+        );
+        assert_eq!(value["contract"]["status"], "success");
+        assert_eq!(value["contract"]["completeness"], "summary_only");
+        // Tables that are not per-draw arrays but still exceed the budget.
+        let readouts: Vec<Value> = (0..20_000)
+            .map(|i| json!({"name": format!("r{i}"), "first_order": [{"estimate": 0.123456789}]}))
+            .collect();
+        let response = server.response(json!({
+            "analysis_operation": "global_sensitivity", "analysis_status": "complete",
+            "effective_request_hash": "synthetic request",
+            "identity": {"backend": "qspquest", "algorithm": "synthetic fixture"},
+            "analysis": {"status": "complete", "warnings": ["kept"], "readouts": readouts},
+        }));
+        assert_ne!(response.is_error, Some(true));
+        let value = response.structured_content.unwrap();
+        assert_eq!(value["analysis"]["status"], "complete");
+        assert_eq!(value["analysis"]["omitted_inline"], json!(["readouts"]));
+        assert_eq!(value["contract"]["completeness"], "summary_only");
+        // A request echo that alone exceeds the budget is dropped before any
+        // result table, so small results stay inline.
+        let observations: Vec<Value> = (0..20_000)
+            .map(|i| json!({"row": i, "output": "cp", "value": {"value": 0.123456789, "unit": "mg/L"}}))
+            .collect();
+        let response = server.response(json!({
+            "analysis_operation": "sample_posterior", "analysis_status": "diagnostics_passed",
+            "effective_request": {"observations": observations},
+            "effective_request_hash": "synthetic request",
+            "identity": {"backend": "qspquest", "algorithm": "synthetic fixture"},
+            "analysis": {"status": "diagnostics_passed", "warnings": [],
+                         "summary": [{"name": "cl", "mean": 0.8}]},
+        }));
+        assert_ne!(response.is_error, Some(true));
+        let value = response.structured_content.unwrap();
+        assert!(value.get("effective_request").is_none());
+        assert_eq!(value["effective_request_hash"], "synthetic request");
+        assert_eq!(value["analysis"]["status"], "diagnostics_passed");
+        assert_eq!(value["analysis"]["summary"][0]["mean"], 0.8);
+        assert_eq!(
+            value["analysis"]["omitted_inline"],
+            json!(["effective_request"])
+        );
+        assert_eq!(value["contract"]["completeness"], "summary_only");
+        // Warnings beyond the first 20 are counted, not discarded with the result.
+        let warnings: Vec<String> = (0..20_000)
+            .map(|i| format!("index {i} interval is wider than 0.1; increase base_samples"))
+            .collect();
+        let response = server.response(json!({
+            "analysis_operation": "global_sensitivity", "analysis_status": "complete",
+            "effective_request_hash": "synthetic request",
+            "identity": {"backend": "qspquest", "algorithm": "synthetic fixture"},
+            "analysis": {"status": "complete", "warnings": warnings},
+        }));
+        assert_ne!(response.is_error, Some(true));
+        let value = response.structured_content.unwrap();
+        assert_eq!(value["analysis"]["warnings"].as_array().unwrap().len(), 20);
+        assert_eq!(value["analysis"]["warnings_omitted"], 19_980);
+        // A few warnings that alone exceed the budget are halved until it fits.
+        let long = "x".repeat(100_000);
+        let response = server.response(json!({
+            "analysis_operation": "global_sensitivity", "analysis_status": "complete",
+            "effective_request_hash": "synthetic request",
+            "identity": {"backend": "qspquest", "algorithm": "synthetic fixture"},
+            "analysis": {"status": "complete", "warnings": vec![long; 7]},
+        }));
+        assert_ne!(response.is_error, Some(true));
+        let value = response.structured_content.unwrap();
+        let kept = value["analysis"]["warnings"].as_array().unwrap().len() as u64;
+        assert!(kept < 3);
+        assert_eq!(
+            value["analysis"]["warnings_omitted"].as_u64().unwrap() + kept,
+            7
+        );
     }
     #[test]
     fn template_kinds_list_matches_available_templates() {

@@ -1,6 +1,6 @@
 {
   "schema": "qspquest.capability-catalog/v1",
-  "package_version": "0.2.1",
+  "package_version": "0.3.0",
   "scope": "Source-declared supported contracts; active build/deployment, request admission and exact release evidence determine executable and qualified status.",
   "key_dimensions": [
     "operation",
@@ -321,7 +321,7 @@
         "in_process"
       ],
       "required_features": [],
-      "requirements": "Paired finite-grid exposure summaries with explicitly supplied effects or parameter draws.",
+      "requirements": "Paired finite-grid exposure summaries with explicitly supplied effects or parameter draws; parameter draws may be given without omega (one draw per subject, no random effect).",
       "limits": {
         "scope": "Explicit per-call max_simulations and workflow-specific iteration, dimension and replicate limits."
       },
@@ -5441,7 +5441,7 @@
         "in_process"
       ],
       "required_features": [],
-      "requirements": "Paired finite-grid exposure summaries with explicitly supplied effects or parameter draws.",
+      "requirements": "Paired finite-grid exposure summaries with explicitly supplied effects or parameter draws; parameter draws may be given without omega (one draw per subject, no random effect).",
       "limits": {
         "scope": "Explicit per-call max_simulations and workflow-specific iteration, dimension and replicate limits."
       },
@@ -5477,7 +5477,7 @@
         "in_process"
       ],
       "required_features": [],
-      "requirements": "Paired finite-grid exposure summaries with explicitly supplied effects or parameter draws.",
+      "requirements": "Paired finite-grid exposure summaries with explicitly supplied effects or parameter draws; parameter draws may be given without omega (one draw per subject, no random effect).",
       "limits": {
         "scope": "Explicit per-call max_simulations and workflow-specific iteration, dimension and replicate limits."
       },
@@ -5513,7 +5513,7 @@
         "in_process"
       ],
       "required_features": [],
-      "requirements": "Paired finite-grid exposure summaries with explicitly supplied effects or parameter draws.",
+      "requirements": "Paired finite-grid exposure summaries with explicitly supplied effects or parameter draws; parameter draws may be given without omega (one draw per subject, no random effect).",
       "limits": {
         "scope": "Explicit per-call max_simulations and workflow-specific iteration, dimension and replicate limits."
       },
@@ -5549,7 +5549,7 @@
         "in_process"
       ],
       "required_features": [],
-      "requirements": "Paired finite-grid exposure summaries with explicitly supplied effects or parameter draws.",
+      "requirements": "Paired finite-grid exposure summaries with explicitly supplied effects or parameter draws; parameter draws may be given without omega (one draw per subject, no random effect).",
       "limits": {
         "scope": "Explicit per-call max_simulations and workflow-specific iteration, dimension and replicate limits."
       },
@@ -5587,7 +5587,7 @@
       "required_features": [
         "sandbox-abi"
       ],
-      "requirements": "Paired finite-grid exposure summaries with explicitly supplied effects or parameter draws.",
+      "requirements": "Paired finite-grid exposure summaries with explicitly supplied effects or parameter draws; parameter draws may be given without omega (one draw per subject, no random effect).",
       "limits": {
         "scope": "Raw ABI input at most 2 MiB; model source at most 1 MiB. Host memory/fuel configuration applies. Runs single-threaded."
       },
@@ -6674,6 +6674,786 @@
       "symbol": "\"analyze\"",
       "evidence_status": "untested",
       "evidence_ids": []
+    },
+    {
+      "operation": "global_sensitivity",
+      "interface": "python_analysis",
+      "api": "CompiledModel.global_sensitivity",
+      "implemented": true,
+      "exposed": true,
+      "estimators": [
+        "none"
+      ],
+      "solvers": [
+        "diffsol_bdf",
+        "diffsol_tsit45",
+        "diffsol_esdirk34",
+        "diffsol_tr_bdf2",
+        "analytic_linear_pk"
+      ],
+      "targets": [
+        "aarch64-apple-darwin",
+        "x86_64-unknown-linux-gnu",
+        "aarch64-unknown-linux-gnu",
+        "x86_64-pc-windows-msvc"
+      ],
+      "modes": [
+        "in_process"
+      ],
+      "required_features": [],
+      "requirements": "Seeded Saltelli sampling of independent bounded parameter distributions; Sobol first-, total- and optional second-order indices with bootstrap intervals and PRCC for scalar readouts. Inputs are assumed independent; a filtered design is reported as exploratory.",
+      "limits": {
+        "scope": "Explicit per-call max_simulations and workflow-specific iteration, dimension and replicate limits."
+      },
+      "example_ids": [],
+      "source": "bindings/python/python/qspquest/sampling.py",
+      "symbol": "def global_sensitivity(",
+      "evidence_status": "untested",
+      "evidence_ids": []
+    },
+    {
+      "operation": "global_sensitivity",
+      "interface": "r",
+      "api": "global_sensitivity",
+      "implemented": true,
+      "exposed": true,
+      "estimators": [
+        "none"
+      ],
+      "solvers": [
+        "diffsol_bdf",
+        "diffsol_tsit45",
+        "diffsol_esdirk34",
+        "diffsol_tr_bdf2",
+        "analytic_linear_pk"
+      ],
+      "targets": [
+        "aarch64-apple-darwin",
+        "x86_64-unknown-linux-gnu",
+        "aarch64-unknown-linux-gnu",
+        "x86_64-pc-windows-msvc"
+      ],
+      "modes": [
+        "in_process"
+      ],
+      "required_features": [],
+      "requirements": "Seeded Saltelli sampling of independent bounded parameter distributions; Sobol first-, total- and optional second-order indices with bootstrap intervals and PRCC for scalar readouts. Inputs are assumed independent; a filtered design is reported as exploratory.",
+      "limits": {
+        "scope": "Explicit per-call max_simulations and workflow-specific iteration, dimension and replicate limits."
+      },
+      "example_ids": [],
+      "source": "bindings/r/R/analysis.R",
+      "symbol": "global_sensitivity <- function",
+      "evidence_status": "untested",
+      "evidence_ids": []
+    },
+    {
+      "operation": "global_sensitivity",
+      "interface": "cli",
+      "api": "qspquest analyze",
+      "implemented": true,
+      "exposed": true,
+      "estimators": [
+        "none"
+      ],
+      "solvers": [
+        "diffsol_bdf",
+        "diffsol_tsit45",
+        "diffsol_esdirk34",
+        "diffsol_tr_bdf2",
+        "analytic_linear_pk"
+      ],
+      "targets": [
+        "aarch64-apple-darwin",
+        "x86_64-unknown-linux-gnu",
+        "aarch64-unknown-linux-gnu",
+        "x86_64-pc-windows-msvc"
+      ],
+      "modes": [
+        "in_process"
+      ],
+      "required_features": [],
+      "requirements": "Seeded Saltelli sampling of independent bounded parameter distributions; Sobol first-, total- and optional second-order indices with bootstrap intervals and PRCC for scalar readouts. Inputs are assumed independent; a filtered design is reported as exploratory.",
+      "limits": {
+        "scope": "Explicit per-call max_simulations and workflow-specific iteration, dimension and replicate limits."
+      },
+      "example_ids": [],
+      "source": "bindings/cli/src/main.rs",
+      "symbol": "action == \"analyze\"",
+      "evidence_status": "untested",
+      "evidence_ids": []
+    },
+    {
+      "operation": "global_sensitivity",
+      "interface": "wasm_direct",
+      "api": "CompiledSimulation.analyze",
+      "implemented": true,
+      "exposed": true,
+      "estimators": [
+        "none"
+      ],
+      "solvers": [
+        "diffsol_bdf",
+        "diffsol_tsit45",
+        "diffsol_esdirk34",
+        "diffsol_tr_bdf2",
+        "analytic_linear_pk"
+      ],
+      "targets": [
+        "aarch64-apple-darwin",
+        "x86_64-unknown-linux-gnu",
+        "aarch64-unknown-linux-gnu",
+        "x86_64-pc-windows-msvc"
+      ],
+      "modes": [
+        "in_process"
+      ],
+      "required_features": [],
+      "requirements": "Seeded Saltelli sampling of independent bounded parameter distributions; Sobol first-, total- and optional second-order indices with bootstrap intervals and PRCC for scalar readouts. Inputs are assumed independent; a filtered design is reported as exploratory.",
+      "limits": {
+        "scope": "Explicit per-call max_simulations and workflow-specific iteration, dimension and replicate limits."
+      },
+      "example_ids": [],
+      "source": "bindings/wasm/src/browser.rs",
+      "symbol": "pub fn analyze(&self",
+      "evidence_status": "untested",
+      "evidence_ids": []
+    },
+    {
+      "operation": "global_sensitivity",
+      "interface": "rust",
+      "api": "qspquest_modeling::analysis::execute",
+      "implemented": true,
+      "exposed": true,
+      "estimators": [
+        "none"
+      ],
+      "solvers": [
+        "diffsol_bdf",
+        "diffsol_tsit45",
+        "diffsol_esdirk34",
+        "diffsol_tr_bdf2",
+        "analytic_linear_pk"
+      ],
+      "targets": [
+        "aarch64-apple-darwin",
+        "x86_64-unknown-linux-gnu",
+        "aarch64-unknown-linux-gnu",
+        "x86_64-pc-windows-msvc"
+      ],
+      "modes": [
+        "in_process"
+      ],
+      "required_features": [],
+      "requirements": "Seeded Saltelli sampling of independent bounded parameter distributions; Sobol first-, total- and optional second-order indices with bootstrap intervals and PRCC for scalar readouts. Inputs are assumed independent; a filtered design is reported as exploratory.",
+      "limits": {
+        "scope": "Explicit per-call max_simulations and workflow-specific iteration, dimension and replicate limits."
+      },
+      "example_ids": [],
+      "source": "crates/qspquest-modeling/src/analysis/mod.rs",
+      "symbol": "pub fn execute(",
+      "evidence_status": "untested",
+      "evidence_ids": []
+    },
+    {
+      "operation": "global_sensitivity",
+      "interface": "mcp",
+      "api": "analyze",
+      "implemented": true,
+      "exposed": true,
+      "estimators": [
+        "none"
+      ],
+      "solvers": [
+        "diffsol_bdf",
+        "diffsol_tsit45",
+        "diffsol_esdirk34",
+        "diffsol_tr_bdf2",
+        "analytic_linear_pk"
+      ],
+      "targets": [
+        "aarch64-apple-darwin",
+        "x86_64-unknown-linux-gnu",
+        "aarch64-unknown-linux-gnu",
+        "x86_64-pc-windows-msvc"
+      ],
+      "modes": [
+        "local_stdio",
+        "public_http",
+        "managed_http"
+      ],
+      "required_features": [
+        "analysis"
+      ],
+      "requirements": "Seeded Saltelli sampling of independent bounded parameter distributions; Sobol first-, total- and optional second-order indices with bootstrap intervals and PRCC for scalar readouts. Inputs are assumed independent; a filtered design is reported as exploratory. MCP: analyze with operation global_sensitivity; hosted analyses state max_simulations.",
+      "limits": {
+        "input_bytes": 1000000,
+        "encoded_response_bytes": 256000,
+        "scope": "Active deployment limits and bounded inline work are reported by qspquest://capabilities. Hosted analyses state max_simulations (at most 500), run on one worker, and keep each run budget times max_simulations within the aggregate inline workload."
+      },
+      "example_ids": [],
+      "source": "bindings/mcp/src/server.rs",
+      "symbol": "async fn analyze(",
+      "evidence_status": "untested",
+      "evidence_ids": []
+    },
+    {
+      "operation": "global_sensitivity",
+      "interface": "wasm_sandbox",
+      "api": "execute_json: analyze",
+      "implemented": true,
+      "exposed": true,
+      "estimators": [
+        "none"
+      ],
+      "solvers": [
+        "diffsol_bdf",
+        "diffsol_tsit45",
+        "diffsol_esdirk34",
+        "diffsol_tr_bdf2",
+        "analytic_linear_pk"
+      ],
+      "targets": [
+        "aarch64-apple-darwin",
+        "x86_64-unknown-linux-gnu",
+        "aarch64-unknown-linux-gnu",
+        "x86_64-pc-windows-msvc"
+      ],
+      "modes": [
+        "sandbox"
+      ],
+      "required_features": [
+        "sandbox-abi"
+      ],
+      "requirements": "Seeded Saltelli sampling of independent bounded parameter distributions; Sobol first-, total- and optional second-order indices with bootstrap intervals and PRCC for scalar readouts. Inputs are assumed independent; a filtered design is reported as exploratory.",
+      "limits": {
+        "scope": "Raw ABI input at most 2 MiB; model source at most 1 MiB. Host memory/fuel configuration applies. Runs single-threaded."
+      },
+      "example_ids": [],
+      "source": "bindings/mcp/src/core/compute.rs",
+      "symbol": "\"analyze\"",
+      "evidence_status": "untested",
+      "evidence_ids": []
+    },
+    {
+      "operation": "virtual_population",
+      "interface": "python_analysis",
+      "api": "CompiledModel.virtual_population",
+      "implemented": true,
+      "exposed": true,
+      "estimators": [
+        "none"
+      ],
+      "solvers": [
+        "diffsol_bdf",
+        "diffsol_tsit45",
+        "diffsol_esdirk34",
+        "diffsol_tr_bdf2",
+        "analytic_linear_pk"
+      ],
+      "targets": [
+        "aarch64-apple-darwin",
+        "x86_64-unknown-linux-gnu",
+        "aarch64-unknown-linux-gnu",
+        "x86_64-pc-windows-msvc"
+      ],
+      "modes": [
+        "in_process"
+      ],
+      "required_features": [],
+      "requirements": "Seeded sampling of bounded parameter distributions accepting candidates whose readouts satisfy declared ranges, with optional maximum-entropy calibration to target readout means and SDs; max_candidates bounds the simulations.",
+      "limits": {
+        "scope": "Explicit per-call max_simulations and workflow-specific iteration, dimension and replicate limits."
+      },
+      "example_ids": [],
+      "source": "bindings/python/python/qspquest/sampling.py",
+      "symbol": "def virtual_population(",
+      "evidence_status": "untested",
+      "evidence_ids": []
+    },
+    {
+      "operation": "virtual_population",
+      "interface": "r",
+      "api": "virtual_population",
+      "implemented": true,
+      "exposed": true,
+      "estimators": [
+        "none"
+      ],
+      "solvers": [
+        "diffsol_bdf",
+        "diffsol_tsit45",
+        "diffsol_esdirk34",
+        "diffsol_tr_bdf2",
+        "analytic_linear_pk"
+      ],
+      "targets": [
+        "aarch64-apple-darwin",
+        "x86_64-unknown-linux-gnu",
+        "aarch64-unknown-linux-gnu",
+        "x86_64-pc-windows-msvc"
+      ],
+      "modes": [
+        "in_process"
+      ],
+      "required_features": [],
+      "requirements": "Seeded sampling of bounded parameter distributions accepting candidates whose readouts satisfy declared ranges, with optional maximum-entropy calibration to target readout means and SDs; max_candidates bounds the simulations.",
+      "limits": {
+        "scope": "Explicit per-call max_simulations and workflow-specific iteration, dimension and replicate limits."
+      },
+      "example_ids": [],
+      "source": "bindings/r/R/analysis.R",
+      "symbol": "virtual_population <- function",
+      "evidence_status": "untested",
+      "evidence_ids": []
+    },
+    {
+      "operation": "virtual_population",
+      "interface": "cli",
+      "api": "qspquest analyze",
+      "implemented": true,
+      "exposed": true,
+      "estimators": [
+        "none"
+      ],
+      "solvers": [
+        "diffsol_bdf",
+        "diffsol_tsit45",
+        "diffsol_esdirk34",
+        "diffsol_tr_bdf2",
+        "analytic_linear_pk"
+      ],
+      "targets": [
+        "aarch64-apple-darwin",
+        "x86_64-unknown-linux-gnu",
+        "aarch64-unknown-linux-gnu",
+        "x86_64-pc-windows-msvc"
+      ],
+      "modes": [
+        "in_process"
+      ],
+      "required_features": [],
+      "requirements": "Seeded sampling of bounded parameter distributions accepting candidates whose readouts satisfy declared ranges, with optional maximum-entropy calibration to target readout means and SDs; max_candidates bounds the simulations.",
+      "limits": {
+        "scope": "Explicit per-call max_simulations and workflow-specific iteration, dimension and replicate limits."
+      },
+      "example_ids": [],
+      "source": "bindings/cli/src/main.rs",
+      "symbol": "action == \"analyze\"",
+      "evidence_status": "untested",
+      "evidence_ids": []
+    },
+    {
+      "operation": "virtual_population",
+      "interface": "wasm_direct",
+      "api": "CompiledSimulation.analyze",
+      "implemented": true,
+      "exposed": true,
+      "estimators": [
+        "none"
+      ],
+      "solvers": [
+        "diffsol_bdf",
+        "diffsol_tsit45",
+        "diffsol_esdirk34",
+        "diffsol_tr_bdf2",
+        "analytic_linear_pk"
+      ],
+      "targets": [
+        "aarch64-apple-darwin",
+        "x86_64-unknown-linux-gnu",
+        "aarch64-unknown-linux-gnu",
+        "x86_64-pc-windows-msvc"
+      ],
+      "modes": [
+        "in_process"
+      ],
+      "required_features": [],
+      "requirements": "Seeded sampling of bounded parameter distributions accepting candidates whose readouts satisfy declared ranges, with optional maximum-entropy calibration to target readout means and SDs; max_candidates bounds the simulations.",
+      "limits": {
+        "scope": "Explicit per-call max_simulations and workflow-specific iteration, dimension and replicate limits."
+      },
+      "example_ids": [],
+      "source": "bindings/wasm/src/browser.rs",
+      "symbol": "pub fn analyze(&self",
+      "evidence_status": "untested",
+      "evidence_ids": []
+    },
+    {
+      "operation": "virtual_population",
+      "interface": "rust",
+      "api": "qspquest_modeling::analysis::execute",
+      "implemented": true,
+      "exposed": true,
+      "estimators": [
+        "none"
+      ],
+      "solvers": [
+        "diffsol_bdf",
+        "diffsol_tsit45",
+        "diffsol_esdirk34",
+        "diffsol_tr_bdf2",
+        "analytic_linear_pk"
+      ],
+      "targets": [
+        "aarch64-apple-darwin",
+        "x86_64-unknown-linux-gnu",
+        "aarch64-unknown-linux-gnu",
+        "x86_64-pc-windows-msvc"
+      ],
+      "modes": [
+        "in_process"
+      ],
+      "required_features": [],
+      "requirements": "Seeded sampling of bounded parameter distributions accepting candidates whose readouts satisfy declared ranges, with optional maximum-entropy calibration to target readout means and SDs; max_candidates bounds the simulations.",
+      "limits": {
+        "scope": "Explicit per-call max_simulations and workflow-specific iteration, dimension and replicate limits."
+      },
+      "example_ids": [],
+      "source": "crates/qspquest-modeling/src/analysis/mod.rs",
+      "symbol": "pub fn execute(",
+      "evidence_status": "untested",
+      "evidence_ids": []
+    },
+    {
+      "operation": "virtual_population",
+      "interface": "mcp",
+      "api": "analyze",
+      "implemented": true,
+      "exposed": true,
+      "estimators": [
+        "none"
+      ],
+      "solvers": [
+        "diffsol_bdf",
+        "diffsol_tsit45",
+        "diffsol_esdirk34",
+        "diffsol_tr_bdf2",
+        "analytic_linear_pk"
+      ],
+      "targets": [
+        "aarch64-apple-darwin",
+        "x86_64-unknown-linux-gnu",
+        "aarch64-unknown-linux-gnu",
+        "x86_64-pc-windows-msvc"
+      ],
+      "modes": [
+        "local_stdio",
+        "public_http",
+        "managed_http"
+      ],
+      "required_features": [
+        "analysis"
+      ],
+      "requirements": "Seeded sampling of bounded parameter distributions accepting candidates whose readouts satisfy declared ranges, with optional maximum-entropy calibration to target readout means and SDs; max_candidates bounds the simulations. MCP: analyze with operation virtual_population; hosted analyses state max_simulations.",
+      "limits": {
+        "input_bytes": 1000000,
+        "encoded_response_bytes": 256000,
+        "scope": "Active deployment limits and bounded inline work are reported by qspquest://capabilities. Hosted analyses state max_simulations (at most 500), run on one worker, and keep each run budget times max_simulations within the aggregate inline workload."
+      },
+      "example_ids": [],
+      "source": "bindings/mcp/src/server.rs",
+      "symbol": "async fn analyze(",
+      "evidence_status": "untested",
+      "evidence_ids": []
+    },
+    {
+      "operation": "virtual_population",
+      "interface": "wasm_sandbox",
+      "api": "execute_json: analyze",
+      "implemented": true,
+      "exposed": true,
+      "estimators": [
+        "none"
+      ],
+      "solvers": [
+        "diffsol_bdf",
+        "diffsol_tsit45",
+        "diffsol_esdirk34",
+        "diffsol_tr_bdf2",
+        "analytic_linear_pk"
+      ],
+      "targets": [
+        "aarch64-apple-darwin",
+        "x86_64-unknown-linux-gnu",
+        "aarch64-unknown-linux-gnu",
+        "x86_64-pc-windows-msvc"
+      ],
+      "modes": [
+        "sandbox"
+      ],
+      "required_features": [
+        "sandbox-abi"
+      ],
+      "requirements": "Seeded sampling of bounded parameter distributions accepting candidates whose readouts satisfy declared ranges, with optional maximum-entropy calibration to target readout means and SDs; max_candidates bounds the simulations.",
+      "limits": {
+        "scope": "Raw ABI input at most 2 MiB; model source at most 1 MiB. Host memory/fuel configuration applies. Runs single-threaded."
+      },
+      "example_ids": [],
+      "source": "bindings/mcp/src/core/compute.rs",
+      "symbol": "\"analyze\"",
+      "evidence_status": "untested",
+      "evidence_ids": []
+    },
+    {
+      "operation": "sample_posterior",
+      "interface": "python_analysis",
+      "api": "CompiledModel.sample_posterior",
+      "implemented": true,
+      "exposed": true,
+      "estimators": [
+        "adaptive_metropolis"
+      ],
+      "solvers": [
+        "diffsol_bdf",
+        "diffsol_tsit45",
+        "diffsol_esdirk34",
+        "diffsol_tr_bdf2",
+        "analytic_linear_pk"
+      ],
+      "targets": [
+        "aarch64-apple-darwin",
+        "x86_64-unknown-linux-gnu",
+        "aarch64-unknown-linux-gnu",
+        "x86_64-pc-windows-msvc"
+      ],
+      "modes": [
+        "in_process"
+      ],
+      "required_features": [],
+      "requirements": "Seeded adaptive random-walk Metropolis over bounded parameters and error SDs with rank-normalized split R-hat and bulk/tail ESS; diagnostics fail with one chain or when any point inside the prior bounds cannot be evaluated, and failed runs export no parameter_draws. Prediction bands exclude residual error.",
+      "limits": {
+        "scope": "Explicit per-call max_simulations and workflow-specific iteration, dimension and replicate limits."
+      },
+      "example_ids": [],
+      "source": "bindings/python/python/qspquest/sampling.py",
+      "symbol": "def sample_posterior(",
+      "evidence_status": "untested",
+      "evidence_ids": []
+    },
+    {
+      "operation": "sample_posterior",
+      "interface": "r",
+      "api": "sample_posterior",
+      "implemented": true,
+      "exposed": true,
+      "estimators": [
+        "adaptive_metropolis"
+      ],
+      "solvers": [
+        "diffsol_bdf",
+        "diffsol_tsit45",
+        "diffsol_esdirk34",
+        "diffsol_tr_bdf2",
+        "analytic_linear_pk"
+      ],
+      "targets": [
+        "aarch64-apple-darwin",
+        "x86_64-unknown-linux-gnu",
+        "aarch64-unknown-linux-gnu",
+        "x86_64-pc-windows-msvc"
+      ],
+      "modes": [
+        "in_process"
+      ],
+      "required_features": [],
+      "requirements": "Seeded adaptive random-walk Metropolis over bounded parameters and error SDs with rank-normalized split R-hat and bulk/tail ESS; diagnostics fail with one chain or when any point inside the prior bounds cannot be evaluated, and failed runs export no parameter_draws. Prediction bands exclude residual error.",
+      "limits": {
+        "scope": "Explicit per-call max_simulations and workflow-specific iteration, dimension and replicate limits."
+      },
+      "example_ids": [],
+      "source": "bindings/r/R/analysis.R",
+      "symbol": "sample_posterior <- function",
+      "evidence_status": "untested",
+      "evidence_ids": []
+    },
+    {
+      "operation": "sample_posterior",
+      "interface": "cli",
+      "api": "qspquest analyze",
+      "implemented": true,
+      "exposed": true,
+      "estimators": [
+        "adaptive_metropolis"
+      ],
+      "solvers": [
+        "diffsol_bdf",
+        "diffsol_tsit45",
+        "diffsol_esdirk34",
+        "diffsol_tr_bdf2",
+        "analytic_linear_pk"
+      ],
+      "targets": [
+        "aarch64-apple-darwin",
+        "x86_64-unknown-linux-gnu",
+        "aarch64-unknown-linux-gnu",
+        "x86_64-pc-windows-msvc"
+      ],
+      "modes": [
+        "in_process"
+      ],
+      "required_features": [],
+      "requirements": "Seeded adaptive random-walk Metropolis over bounded parameters and error SDs with rank-normalized split R-hat and bulk/tail ESS; diagnostics fail with one chain or when any point inside the prior bounds cannot be evaluated, and failed runs export no parameter_draws. Prediction bands exclude residual error.",
+      "limits": {
+        "scope": "Explicit per-call max_simulations and workflow-specific iteration, dimension and replicate limits."
+      },
+      "example_ids": [],
+      "source": "bindings/cli/src/main.rs",
+      "symbol": "action == \"analyze\"",
+      "evidence_status": "untested",
+      "evidence_ids": []
+    },
+    {
+      "operation": "sample_posterior",
+      "interface": "wasm_direct",
+      "api": "CompiledSimulation.analyze",
+      "implemented": true,
+      "exposed": true,
+      "estimators": [
+        "adaptive_metropolis"
+      ],
+      "solvers": [
+        "diffsol_bdf",
+        "diffsol_tsit45",
+        "diffsol_esdirk34",
+        "diffsol_tr_bdf2",
+        "analytic_linear_pk"
+      ],
+      "targets": [
+        "aarch64-apple-darwin",
+        "x86_64-unknown-linux-gnu",
+        "aarch64-unknown-linux-gnu",
+        "x86_64-pc-windows-msvc"
+      ],
+      "modes": [
+        "in_process"
+      ],
+      "required_features": [],
+      "requirements": "Seeded adaptive random-walk Metropolis over bounded parameters and error SDs with rank-normalized split R-hat and bulk/tail ESS; diagnostics fail with one chain or when any point inside the prior bounds cannot be evaluated, and failed runs export no parameter_draws. Prediction bands exclude residual error.",
+      "limits": {
+        "scope": "Explicit per-call max_simulations and workflow-specific iteration, dimension and replicate limits."
+      },
+      "example_ids": [],
+      "source": "bindings/wasm/src/browser.rs",
+      "symbol": "pub fn analyze(&self",
+      "evidence_status": "untested",
+      "evidence_ids": []
+    },
+    {
+      "operation": "sample_posterior",
+      "interface": "rust",
+      "api": "qspquest_modeling::analysis::execute",
+      "implemented": true,
+      "exposed": true,
+      "estimators": [
+        "adaptive_metropolis"
+      ],
+      "solvers": [
+        "diffsol_bdf",
+        "diffsol_tsit45",
+        "diffsol_esdirk34",
+        "diffsol_tr_bdf2",
+        "analytic_linear_pk"
+      ],
+      "targets": [
+        "aarch64-apple-darwin",
+        "x86_64-unknown-linux-gnu",
+        "aarch64-unknown-linux-gnu",
+        "x86_64-pc-windows-msvc"
+      ],
+      "modes": [
+        "in_process"
+      ],
+      "required_features": [],
+      "requirements": "Seeded adaptive random-walk Metropolis over bounded parameters and error SDs with rank-normalized split R-hat and bulk/tail ESS; diagnostics fail with one chain or when any point inside the prior bounds cannot be evaluated, and failed runs export no parameter_draws. Prediction bands exclude residual error.",
+      "limits": {
+        "scope": "Explicit per-call max_simulations and workflow-specific iteration, dimension and replicate limits."
+      },
+      "example_ids": [],
+      "source": "crates/qspquest-modeling/src/analysis/mod.rs",
+      "symbol": "pub fn execute(",
+      "evidence_status": "untested",
+      "evidence_ids": []
+    },
+    {
+      "operation": "sample_posterior",
+      "interface": "mcp",
+      "api": "analyze",
+      "implemented": true,
+      "exposed": true,
+      "estimators": [
+        "adaptive_metropolis"
+      ],
+      "solvers": [
+        "diffsol_bdf",
+        "diffsol_tsit45",
+        "diffsol_esdirk34",
+        "diffsol_tr_bdf2",
+        "analytic_linear_pk"
+      ],
+      "targets": [
+        "aarch64-apple-darwin",
+        "x86_64-unknown-linux-gnu",
+        "aarch64-unknown-linux-gnu",
+        "x86_64-pc-windows-msvc"
+      ],
+      "modes": [
+        "local_stdio",
+        "public_http",
+        "managed_http"
+      ],
+      "required_features": [
+        "analysis"
+      ],
+      "requirements": "Seeded adaptive random-walk Metropolis over bounded parameters and error SDs with rank-normalized split R-hat and bulk/tail ESS; diagnostics fail with one chain or when any point inside the prior bounds cannot be evaluated, and failed runs export no parameter_draws. Prediction bands exclude residual error. MCP: analyze with operation sample_posterior; hosted analyses state max_simulations, and the hosted simulation ceiling fits at most two minimum-length chains for one experiment, rarely enough to pass the diagnostics, so run longer or multi-experiment posteriors locally.",
+      "limits": {
+        "input_bytes": 1000000,
+        "encoded_response_bytes": 256000,
+        "scope": "Active deployment limits and bounded inline work are reported by qspquest://capabilities. Hosted analyses state max_simulations (at most 500), run on one worker, and keep each run budget times max_simulations within the aggregate inline workload."
+      },
+      "example_ids": [],
+      "source": "bindings/mcp/src/server.rs",
+      "symbol": "async fn analyze(",
+      "evidence_status": "untested",
+      "evidence_ids": []
+    },
+    {
+      "operation": "sample_posterior",
+      "interface": "wasm_sandbox",
+      "api": "execute_json: analyze",
+      "implemented": true,
+      "exposed": true,
+      "estimators": [
+        "adaptive_metropolis"
+      ],
+      "solvers": [
+        "diffsol_bdf",
+        "diffsol_tsit45",
+        "diffsol_esdirk34",
+        "diffsol_tr_bdf2",
+        "analytic_linear_pk"
+      ],
+      "targets": [
+        "aarch64-apple-darwin",
+        "x86_64-unknown-linux-gnu",
+        "aarch64-unknown-linux-gnu",
+        "x86_64-pc-windows-msvc"
+      ],
+      "modes": [
+        "sandbox"
+      ],
+      "required_features": [
+        "sandbox-abi"
+      ],
+      "requirements": "Seeded adaptive random-walk Metropolis over bounded parameters and error SDs with rank-normalized split R-hat and bulk/tail ESS; diagnostics fail with one chain or when any point inside the prior bounds cannot be evaluated, and failed runs export no parameter_draws. Prediction bands exclude residual error.",
+      "limits": {
+        "scope": "Raw ABI input at most 2 MiB; model source at most 1 MiB. Host memory/fuel configuration applies. Runs single-threaded."
+      },
+      "example_ids": [],
+      "source": "bindings/mcp/src/core/compute.rs",
+      "symbol": "\"analyze\"",
+      "evidence_status": "untested",
+      "evidence_ids": []
     }
   ],
   "operation_labels": {
@@ -6738,6 +7518,9 @@
     "edit_model": "Edit a model by mechanism",
     "find_dose": "Find a dose meeting a readout requirement",
     "sensitivity": "Rank parameter influence on readouts",
-    "simulate_steady_state": "Steady state by repeated intervals for any model"
+    "simulate_steady_state": "Steady state by repeated intervals for any model",
+    "global_sensitivity": "Variance-based global sensitivity (Sobol) and PRCC",
+    "virtual_population": "Virtual population generation and calibration",
+    "sample_posterior": "Bayesian posterior sampling (adaptive Metropolis)"
   }
 }

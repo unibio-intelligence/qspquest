@@ -101,6 +101,10 @@
         "bound_value_hash": {
           "type": "string"
         },
+        "build_options_sha256": {
+          "description": "SHA-256 of the effective Cargo build options (optimization, debug assertions, panic strategy, target features and profile overrides). Absent from records written before it was introduced.",
+          "type": "string"
+        },
         "build_profile": {
           "type": "string"
         },

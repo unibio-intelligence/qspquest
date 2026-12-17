@@ -41,7 +41,8 @@ jobs:
       - run: node --test bindings/wasm/js/client.test.mjs bindings/wasm/quickstart/app.test.mjs
       - name: Full workspace release check
         if: github.event_name == 'workflow_dispatch'
-        run: cargo test --workspace --locked
+        # Includes the long-running SAEM fits that pushes to main skip.
+        run: cargo test --workspace --locked -- --include-ignored
       - name: Browser target release check
         if: github.event_name == 'workflow_dispatch'
         run: |

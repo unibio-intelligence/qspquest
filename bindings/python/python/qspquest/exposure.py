@@ -35,8 +35,10 @@ def compare_regimens(
 ):
     """Use the same virtual subjects for every regimen and return paired metrics.
 
-    ``parameter_draws`` can propagate bootstrap parameter uncertainty separately
-    from IIV. Concentration curves exclude measurement error. Endpoint means a
+    ``parameter_draws`` can propagate parameter uncertainty (bootstrap, posterior
+    or virtual-population draws) separately from IIV. ``omega`` may be ``None``
+    when ``parameter_draws`` are given: each virtual subject then takes one draw
+    and has no random effect. Concentration curves exclude measurement error. Endpoint means a
     trough only when the request samples the appropriate pre-dose boundary.
     The first regimen is the reference for paired differences.
     """

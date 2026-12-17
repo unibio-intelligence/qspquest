@@ -79,6 +79,19 @@ pub fn recoverable(error: &AnalysisError) -> bool {
     )
 }
 
+/// Failures of one sampled trial (a candidate, base sample or posterior
+/// point): the recoverable failures, a trajectory that breaks a declared
+/// invariant, or one run that exhausts its own solver or output budget. These
+/// are counted by the sampled analyses. Fitters that differentiate their
+/// objective keep to [`recoverable`], so no penalty enters a gradient.
+pub fn sampled_trial_failure(error: &AnalysisError) -> bool {
+    recoverable(error)
+        || matches!(
+            error.code.as_str(),
+            "invariant" | "work_budget" | "output_budget"
+        )
+}
+
 pub fn finite(value: Option<&Value>, name: &str) -> Result<f64> {
     match value {
         Some(Value::Number(n)) => match n.as_f64() {
@@ -830,6 +843,22 @@ pub fn identity(model: &CompiledDocument, inputs: &Value) -> Result<Value> {
         "compiler_source_sha256": env!("QSPQUEST_SOURCE_SHA256"),
         "backend_version": crate::DIFFSOL_BACKEND_VERSION,
     }))
+}
+
+/// Build of the native engine, as recorded in run identities. Operations
+/// without a baseline simulation put it in checkpoint contexts so a
+/// checkpoint resumes only on the build that wrote it.
+pub fn build_identity() -> Value {
+    json!({
+        "compiler_version": concat!("qspquest/", env!("CARGO_PKG_VERSION")),
+        "compiler_source_sha256": env!("QSPQUEST_SOURCE_SHA256"),
+        "rustc_version": env!("QSPQUEST_RUSTC_VERSION"),
+        "target": env!("QSPQUEST_TARGET"),
+        "build_profile": env!("QSPQUEST_PROFILE"),
+        "rustflags_sha256": env!("QSPQUEST_RUSTFLAGS_SHA256"),
+        "build_options_sha256": env!("QSPQUEST_BUILD_OPTIONS_SHA256"),
+        "backend_version": crate::DIFFSOL_BACKEND_VERSION,
+    })
 }
 
 pub fn near_bound(value: f64, lower: f64, upper: f64) -> bool {

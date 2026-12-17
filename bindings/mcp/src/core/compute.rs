@@ -462,6 +462,54 @@ mod boundary_tests {
         assert!(error["suggestion"].is_string());
     }
     #[test]
+    fn uncertainty_analyses_are_admitted_and_fit_the_hosted_simulation_ceiling() {
+        let source = include_str!("../../../../conformance/models/synthetic-one-compartment.qsp");
+        let run: Value = serde_json::from_str(include_str!(
+            "../../../../conformance/requests/synthetic-one-compartment.json"
+        ))
+        .unwrap();
+        let cl = json!({"name":"cl","lower":0.1,"upper":1.0,"unit":"L/h","distribution":{"kind":"log_uniform"}});
+        let observations: Vec<Value> = [1.0f64, 2.0, 4.0]
+            .iter()
+            .enumerate()
+            .map(|(i, t)| json!({"row":i+1,"output":"cp","value":{"value":2.0*(-0.1*t).exp(),"unit":"mg/L"}}))
+            .collect();
+        let requests = [
+            (
+                "global_sensitivity",
+                json!({"run":run,"max_simulations":500,"base_samples":16,"bootstrap":20,
+                "parameters":[cl, {"name":"v","lower":2.0,"upper":8.0,"unit":"L"}],
+                "readouts":[{"output":"cp","metric":"auc"}]}),
+            ),
+            (
+                "virtual_population",
+                json!({"run":run,"max_simulations":500,"count":20,"max_candidates":200,
+                "parameters":[cl],"readouts":[{"output":"cp","row":1}],
+                "constraints":[{"readout":"cp[1]","lower":0.5}]}),
+            ),
+            (
+                "sample_posterior",
+                json!({"run":run,"max_simulations":500,"observations":observations,
+                "error":{"additive":0.05},"parameters":[cl],"chains":2,"warmup":100,"samples":100}),
+            ),
+        ];
+        for (operation, arguments) in requests {
+            let request = json!({"schema":"qspquest.analysis/v0.2","operation":operation,"arguments":arguments});
+            assert!(crate::core::analysis_request::admit("analyze", &request).is_ok());
+            let plan = execute(source, "plan_analyze", request.clone()).unwrap();
+            assert_eq!(plan["simulations"], 0, "{operation}");
+            let result = execute(source, "analyze", request).unwrap();
+            assert!(
+                result["simulations"].as_u64().unwrap() <= 500,
+                "{operation}"
+            );
+            assert_eq!(
+                result["identity"]["model_content_hash"],
+                plan["model_content_hash"]
+            );
+        }
+    }
+    #[test]
     fn selections_preserve_absence_order_and_present_null_rejection() {
         for mode in [Mode::Plan, Mode::Execute] {
             for selection in [None, Some(json!([])), Some(json!(["cp", "central", "cp"]))] {

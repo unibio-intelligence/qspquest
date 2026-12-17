@@ -900,6 +900,7 @@ impl CompiledDocument {
             target: env!("QSPQUEST_TARGET").into(),
             build_profile: env!("QSPQUEST_PROFILE").into(),
             rustflags_sha256: env!("QSPQUEST_RUSTFLAGS_SHA256").into(),
+            build_options_sha256: env!("QSPQUEST_BUILD_OPTIONS_SHA256").into(),
             bound_value_hash,
             run_request_hash,
             backend: backend.into(),

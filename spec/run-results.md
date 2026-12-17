@@ -269,8 +269,28 @@ strings. Scientific binary64 values use the JCS number representation.
 
 Identity also records specification version, compiler package version, compiler
 source SHA-256, rustc version, target, profile, encoded-rustflags SHA-256,
-backend/version and algorithm. Native and WASM can share the scientific content
-hashes while correctly recording different build targets.
+build-options SHA-256, backend/version and algorithm. Native and WASM can share
+the scientific content hashes while correctly recording different build targets.
+
+`build_options_sha256` hashes the build options Cargo passes to build scripts:
+optimization level, whether debug info is enabled (not its level), debug assertions, panic strategy, enabled
+target features and every `CARGO_PROFILE_*` environment variable. Presence
+counts as well as value, so enabling or disabling debug assertions alone
+changes it. Profile settings in the tracked manifests and `.cargo/config.toml`
+are covered by the source hash. Other settings given only on the command line
+with `cargo --config`, such as `codegen-units` or `lto`, reach neither, so two
+builds that differ only in them can share an identity; set such overrides as
+`CARGO_PROFILE_*` environment variables to have them recorded. When the
+crates are built as dependencies from crates.io, the source hash covers their
+own manifests, not the consuming workspace's profile, so profile settings
+there (for example `codegen-units`) are likewise not recorded. Records written before the field existed omit it
+and remain valid; they compare unequal to records from current builds, so a
+checkpoint or cached result from an earlier build is not reused.
+
+Readers that reject unknown fields, including earlier QSPQuest releases and
+copies of these schemas cached before the field was added, reject records that
+carry it. Upgrade such readers and refresh cached schemas before consuming
+results from a build that writes the field.
 
 The current workspace build script hashes ordered relative paths, lengths and
 bytes for Rust core/engine/WASM sources, the build script, workspace/crate

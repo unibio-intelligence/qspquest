@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.3.0
+
+- `global_sensitivity` computes variance-based (Sobol) first-order,
+  total-order and optional second-order sensitivity indices of scalar
+  readouts, with bootstrap intervals and partial rank correlation
+  coefficients (`qspquest.global-sensitivity/v0.1`).
+- `virtual_population` generates plausible virtual patients by sampling
+  parameter distributions and keeping those whose readouts satisfy declared
+  ranges, with optional maximum-entropy calibration to target readout means
+  and SDs (`qspquest.virtual-population/v0.1`).
+- `sample_posterior` samples Bayesian posteriors with adaptive random-walk
+  Metropolis and reports rank-normalized split R-hat, bulk and tail effective
+  sample sizes and percentiles of the model prediction at each observation
+  (without residual error) (`qspquest.posterior/v0.1`). Diagnostics fail when
+  any point inside the prior bounds cannot be evaluated.
+- `compare_regimens` accepts `parameter_draws` without `omega`: each virtual
+  subject takes one draw and has no random effect (`variability:
+  "parameter_draws_only"`), so virtual-population and posterior draws can be
+  compared across regimens directly when they hold positive model parameter
+  values. The MCP `population` block accepts the
+  same and refuses a block with neither `omega` nor `parameter_draws`.
+- The three operations are available from Python, R, `qspquest analyze`, the
+  browser engine and the MCP `analyze` tool. Their results do not depend on
+  the worker count, and Python runs can be cancelled and resumed from a
+  checkpoint. A new tutorial covers all three.
+- Run identities record `build_options_sha256`, a hash of the Cargo
+  build options visible to the build script (optimization, debug assertions,
+  panic strategy, target features and `CARGO_PROFILE_*` overrides), so a
+  checkpoint or identity check no longer treats builds that differ only in
+  those settings as the same build. Profile settings the build script cannot
+  see, such as `codegen-units` set only through `cargo --config` or in the
+  profile of a workspace that builds the crates from crates.io, and
+  dependency versions resolved without the lock file are not recorded. The
+  field is optional when reading, so earlier records remain valid; readers
+  from earlier releases reject it, so upgrade them before reading new records.
+- `cargo test` skips 29 long-running SAEM population fits; run them with
+  `cargo test -- --include-ignored`. Release checks include them.
+
 ## 0.2.1
 
 - The Python source distribution includes the files needed to build and install the package.

@@ -71,6 +71,11 @@ pub struct ExecutionIdentity {
     pub target: String,
     pub build_profile: String,
     pub rustflags_sha256: String,
+    /// SHA-256 of the effective Cargo build options (optimization, debug
+    /// assertions, panic strategy, target features and profile overrides).
+    /// Absent from records written before it was introduced.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub build_options_sha256: String,
     pub bound_value_hash: String,
     pub run_request_hash: String,
     pub backend: String,

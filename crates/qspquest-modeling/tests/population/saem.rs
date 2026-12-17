@@ -118,6 +118,7 @@ fn fresh_joint_gaussian(
 }
 
 #[test]
+#[ignore = "long-running SAEM fit; run with --include-ignored"]
 fn fresh_joint_gaussian_fitted_residual_recovers_variance_components() {
     let (compiled, request) = fresh_joint_gaussian(false, true, 2026101302);
     let result = compiled.fit_population_saem(&request).unwrap();
@@ -213,6 +214,7 @@ fn fresh_joint_reference_ofv(request: &PopulationFitRequest, variance: f64) -> f
 }
 
 #[test]
+#[ignore = "long-running SAEM fit; run with --include-ignored"]
 fn fresh_joint_gaussian_native_covariance_matches_independent_information() {
     let (compiled, request) = fresh_joint_gaussian(false, false, 2026101301);
     let result = compiled.fit_population_saem(&request).unwrap();
@@ -292,6 +294,7 @@ fn fresh_joint_gaussian_native_covariance_matches_independent_information() {
 }
 
 #[test]
+#[ignore = "long-running SAEM fit; run with --include-ignored"]
 fn fresh_joint_gaussian_boundary_chains_mix() {
     let (compiled, request) = fresh_joint_gaussian(true, false, 2026101303);
     let result = compiled.fit_population_saem(&request).unwrap();
@@ -312,6 +315,7 @@ fn fresh_joint_gaussian_boundary_chains_mix() {
 }
 
 #[test]
+#[ignore = "long-running SAEM fit; run with --include-ignored"]
 fn saem_correlation_boundary_keeps_point_fit_but_refuses_uncertainty() {
     for sign in [-1., 1.] {
         let (compiled, mut request) = fresh_joint_gaussian(false, false, 2026101309);
@@ -696,6 +700,7 @@ fn two_effect_dosed_pk_fixture() -> (
 }
 
 #[test]
+#[ignore = "long-running SAEM fit; run with --include-ignored"]
 fn saem_two_effects_recovers_dosed_pk_and_publishes_fitted_rows() {
     let (compiled, request) = two_effect_dosed_pk_fixture();
     let fitted = compiled.fit_population_saem(&request).unwrap();
@@ -723,6 +728,7 @@ fn saem_two_effects_recovers_dosed_pk_and_publishes_fitted_rows() {
 }
 
 #[test]
+#[ignore = "long-running SAEM fit; run with --include-ignored"]
 fn saem_two_effects_dosed_pk_converges_across_seeds() {
     let (compiled, mut request) = two_effect_dosed_pk_fixture();
     for seed in [17029, 32321] {
@@ -751,6 +757,7 @@ fn saem_two_effects_dosed_pk_converges_across_seeds() {
 }
 
 #[test]
+#[ignore = "long-running SAEM fit; run with --include-ignored"]
 fn saem_dosed_pk_covariance_certifies_with_requested_simulation_tolerances() {
     let (compiled, mut request) = two_effect_dosed_pk_fixture();
     let mut simulation = request.subjects[0].simulation.clone();
@@ -828,6 +835,7 @@ fn saem_dosed_pk_covariance_certifies_with_requested_simulation_tolerances() {
 }
 
 #[test]
+#[ignore = "long-running SAEM fit; run with --include-ignored"]
 fn saem_one_effect_estimates_additive_error_and_preserves_fitted_rows() {
     let (compiled, mut request) = fixture();
     for (subject_index, subject) in request.subjects.iter_mut().enumerate() {
@@ -882,6 +890,7 @@ fn saem_one_effect_estimates_additive_error_and_preserves_fitted_rows() {
 }
 
 #[test]
+#[ignore = "long-running SAEM fit; run with --include-ignored"]
 fn saem_estimates_additive_error_with_m3_censored_rows() {
     let (compiled, mut request) = fixture();
     let mut censored = 0;
@@ -917,11 +926,17 @@ fn saem_estimates_additive_error_with_m3_censored_rows() {
 }
 
 #[test]
+#[ignore = "long-running SAEM fit; run with --include-ignored"]
 fn saem_burn_in_is_explicit_and_bounded() {
     let (compiled, mut request) = fixture();
     request.burn_in_iterations = Some(200);
     let fitted = compiled.fit_population_saem(&request).unwrap();
     assert_eq!(fitted.saem_diagnostics.unwrap().burn_in_iterations, 200);
+}
+
+#[test]
+fn saem_refuses_burn_in_that_leaves_no_sampling_iterations() {
+    let (compiled, mut request) = fixture();
     request.burn_in_iterations = Some(request.max_iterations);
     assert_eq!(
         compiled.fit_population_saem(&request).unwrap_err().code,
@@ -951,6 +966,7 @@ fn saem_two_effects_free_error_preserves_evaluation_budget() {
 }
 
 #[test]
+#[ignore = "long-running SAEM fit; run with --include-ignored"]
 fn saem_two_effects_estimates_additive_error_with_m3_censoring() {
     let (compiled, mut request) = two_effect_dosed_pk_fixture();
     let mut censored = 0;
@@ -990,6 +1006,7 @@ fn saem_two_effects_estimates_additive_error_with_m3_censoring() {
 }
 
 #[test]
+#[ignore = "long-running SAEM fit; run with --include-ignored"]
 fn saem_two_effects_matches_exact_gaussian_marginal_at_fitted_parameters() {
     let (compiled, request) = two_effect_fixture();
     let fitted = compiled.fit_population_saem(&request).unwrap();
@@ -1089,6 +1106,7 @@ fn tiny_positive_residual_variance_has_continuous_likelihood_and_score() {
 }
 
 #[test]
+#[ignore = "long-running SAEM fit; run with --include-ignored"]
 fn saem_recovers_lognormal_population_on_synthetic_pk() {
     let (compiled, request) = fixture();
     let result = compiled.fit_population_saem(&request).unwrap();
@@ -1151,6 +1169,7 @@ fn saem_recovers_lognormal_population_on_synthetic_pk() {
 }
 
 #[test]
+#[ignore = "long-running SAEM fit; run with --include-ignored"]
 fn saem_recovers_population_with_m3_left_censoring() {
     let (compiled, mut request) = fixture();
     let mut censored = 0_usize;
@@ -1186,6 +1205,7 @@ fn saem_recovers_population_with_m3_left_censoring() {
 }
 
 #[test]
+#[ignore = "long-running SAEM fit; run with --include-ignored"]
 fn saem_recovers_population_with_lognormal_residuals() {
     let (compiled, mut request) = fixture();
     for subject in &mut request.subjects {
@@ -1209,6 +1229,7 @@ fn saem_recovers_population_with_lognormal_residuals() {
 }
 
 #[test]
+#[ignore = "long-running SAEM fit; run with --include-ignored"]
 fn saem_one_effect_reports_marginal_curvature_uncertainty() {
     let (compiled, mut request) = fixture();
     request.uncertainty = true;
@@ -1236,6 +1257,7 @@ fn saem_one_effect_reports_marginal_curvature_uncertainty() {
 }
 
 #[test]
+#[ignore = "long-running SAEM fit; run with --include-ignored"]
 fn saem_two_effects_reports_observed_uncertainty() {
     let (compiled, mut request) = two_effect_fixture();
     let second_effects = [-0.03, 0.24, -0.19, 0.11, 0.18, -0.11, 0.03, -0.18];
@@ -1278,6 +1300,7 @@ fn saem_two_effects_reports_observed_uncertainty() {
 }
 
 #[test]
+#[ignore = "long-running SAEM fit; run with --include-ignored"]
 fn saem_one_effect_recovers_exponential_subject_covariate() {
     let (compiled, mut request) = fixture();
     let values = [-1., 1., 0.5, -0.5, -0.5, 0.5, 1., -1.];
@@ -1323,6 +1346,7 @@ fn saem_one_effect_recovers_exponential_subject_covariate() {
 }
 
 #[test]
+#[ignore = "long-running SAEM fit; run with --include-ignored"]
 fn saem_recovers_two_independent_subject_covariate_effects() {
     let (compiled, mut request) = fixture();
     let first = [-1., -1., -1., -1., 1., 1., 1., 1.];
@@ -1367,6 +1391,7 @@ fn saem_recovers_two_independent_subject_covariate_effects() {
 }
 
 #[test]
+#[ignore = "long-running SAEM fit; run with --include-ignored"]
 fn saem_fits_random_clearance_with_model_authored_time_varying_covariate() {
     let mut model: ModelDocument = serde_json::from_str(include_str!(
         "../../../../conformance/models/synthetic-one-compartment.json"
@@ -1474,6 +1499,7 @@ fn saem_rejects_unidentifiable_covariates_for_one_and_two_effects() {
 }
 
 #[test]
+#[ignore = "long-running SAEM fit; run with --include-ignored"]
 fn saem_converges_on_twenty_four_subject_pk_cohort() {
     let (compiled, mut request) = fixture();
     let simulation = request.subjects[0].simulation.clone();
@@ -1596,6 +1622,7 @@ fn saem_preserves_complete_results_at_evaluation_limit() {
 }
 
 #[test]
+#[ignore = "long-running SAEM fit; run with --include-ignored"]
 fn saem_diagnostics_preserve_exact_gaussian_random_intercept_oracle() {
     // log(theta * exp(eta)) = log(theta) + eta, so the marginal Gaussian
     // MLEs are theta=exp(mean(y)) and Omega=mean((y-mean)^2)-sigma^2.
@@ -1740,6 +1767,7 @@ fn population_dispatch_rejects_unavailable_solvers() {
 }
 
 #[test]
+#[ignore = "long-running SAEM fit; run with --include-ignored"]
 fn saem_one_effect_reports_only_its_actual_mixing_axis() {
     let (compiled, request) = fixture();
     let result = compiled.fit_population_saem(&request).unwrap();
@@ -1770,6 +1798,7 @@ fn saem_one_effect_does_not_invent_pre_burn_mixing_evidence() {
 }
 
 #[test]
+#[ignore = "long-running SAEM fit; run with --include-ignored"]
 fn two_effect_late_sampling_retains_observed_covariance_budget() {
     let (compiled, _) = fresh_joint_gaussian(false, false, 0);
     let request: PopulationFitRequest = serde_json::from_str(&fixture_support::text(
@@ -1812,6 +1841,7 @@ fn two_effect_late_sampling_retains_observed_covariance_budget() {
 }
 
 #[test]
+#[ignore = "long-running SAEM fit; run with --include-ignored"]
 fn fixed_residual_boundary_mixing_tracks_the_changed_population_prior() {
     let (compiled, _) = fresh_joint_gaussian(false, false, 0);
     let cases: Vec<serde_json::Value> = serde_json::from_str(&fixture_support::text(
@@ -1853,6 +1883,7 @@ fn fixed_residual_boundary_mixing_tracks_the_changed_population_prior() {
 }
 
 #[test]
+#[ignore = "long-running SAEM fit; run with --include-ignored"]
 fn dense_correlated_gaussian_covariance_respects_work_budget() {
     let fixture: serde_json::Value = serde_json::from_str(&fixture_support::text(include_bytes!(
         "../fixtures/gaussian_two_effect_covariance_dense_931039.json.gz"
@@ -2084,6 +2115,7 @@ fn population_request(
 }
 
 #[test]
+#[ignore = "long-running SAEM fit; run with --include-ignored"]
 fn saem_three_effects_recover_precise_oral_population_with_healthy_mixing() {
     let (compiled, simulation) = absorption_model(&["cl", "vc", "ka"]);
     let etas: Vec<[f64; 3]> = (0..14)
@@ -2168,8 +2200,11 @@ fn saem_three_effects_recover_precise_oral_population_with_healthy_mixing() {
     assert_eq!(result.fitted_observations.unwrap().len(), 14 * rows);
 }
 
-#[test]
-fn saem_estimates_combined_additive_and_proportional_residual_sds() {
+/// Twenty oral subjects with combined error and both residual SDs fitted.
+fn combined_residual_fit() -> (
+    std::sync::Arc<CompiledSensitivityDocument>,
+    PopulationFitRequest,
+) {
     let (compiled, simulation) = absorption_model(&["cl"]);
     let individuals: Vec<[f64; 3]> = (0..20)
         .map(|i| [0.8 * libm::exp(0.6 * (i as f64 / 19. - 0.5)), 6., 1.2])
@@ -2205,6 +2240,13 @@ fn saem_estimates_combined_additive_and_proportional_residual_sds() {
         lower: 0.01,
         upper: 1.,
     });
+    (compiled, request)
+}
+
+#[test]
+#[ignore = "long-running SAEM fit; run with --include-ignored"]
+fn saem_estimates_combined_additive_and_proportional_residual_sds() {
+    let (compiled, mut request) = combined_residual_fit();
     let result = compiled.fit_population_saem(&request).unwrap();
     assert_eq!(result.status, FitStatus::Converged, "{result:?}");
     let residual = result.estimated_residual_error.unwrap();
@@ -2217,7 +2259,12 @@ fn saem_estimates_combined_additive_and_proportional_residual_sds() {
     );
     let cl = result.fixed_effects["cl"].value;
     assert!((cl / 0.8).ln().abs() < 0.1, "cl={cl}");
+}
+
+#[test]
+fn saem_refuses_uncertainty_with_fitted_residual_sds() {
     // Uncertainty is defined only for the fixed-error marginal paths.
+    let (compiled, mut request) = combined_residual_fit();
     request.uncertainty = true;
     assert_eq!(
         compiled.fit_population_saem(&request).unwrap_err().code,
@@ -2226,6 +2273,7 @@ fn saem_estimates_combined_additive_and_proportional_residual_sds() {
 }
 
 #[test]
+#[ignore = "long-running SAEM fit; run with --include-ignored"]
 fn saem_recovers_covariates_on_two_effects_with_diagonal_omega() {
     let (compiled, simulation) = absorption_model(&["cl", "vc"]);
     let n = 40;

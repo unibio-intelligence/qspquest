@@ -14,6 +14,9 @@ FORWARDED = {
     'bootstrap_population': ('uncertainty', 'bootstrap_population'),
     'compare_regimens': ('exposure', 'compare_regimens'),
     'event_sensitivities': ('derivatives', 'event_sensitivities'),
+    'global_sensitivity': ('sampling', 'global_sensitivity'),
+    'virtual_population': ('sampling', 'virtual_population'),
+    'sample_posterior': ('sampling', 'sample_posterior'),
 }
 
 

@@ -17,7 +17,7 @@ const DETERMINISTIC_ONLY: [&str; 4] = [
 
 fn refuse(message: impl Into<String>) -> Value {
     json!({"error":{"code":"population_comparison","message":message.into(),
-        "suggestion":"A population comparison reports paired exposure percentiles for one output. Keep shared and member doses, parameters and initial states; vary subject parameters only through population.parameters and omega."}})
+        "suggestion":"A population comparison reports paired exposure percentiles for one output. Keep shared and member doses, parameters and initial states; vary subject parameters only through population.parameters with omega, parameter_draws or both."}})
 }
 
 pub(super) type Member = (
@@ -39,6 +39,12 @@ pub(super) fn admit_inputs(args: &Value, population: &Value) -> Result<(), Value
     if !args["output"].is_string() {
         return Err(refuse(
             "A population comparison needs output, the one output whose exposure is compared",
+        ));
+    }
+    let given = |key: &str| population.get(key).is_some_and(|v| !v.is_null());
+    if !given("omega") && !given("parameter_draws") {
+        return Err(refuse(
+            "A population comparison needs omega, parameter_draws or both, so that virtual subjects differ",
         ));
     }
     let names: Vec<&str> = population["parameters"]

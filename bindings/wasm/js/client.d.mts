@@ -96,7 +96,9 @@ export interface ScientificTrajectory extends NamedTrajectory {
   identity: {
     model_content_hash: string; spec_version: string; compiler_version: string;
     compiler_source_sha256: string; rustc_version: string; target: string;
-    build_profile: string; rustflags_sha256: string; bound_value_hash: string;
+    build_profile: string; rustflags_sha256: string;
+    /** Absent from results written before the build-options fingerprint. */
+    build_options_sha256?: string; bound_value_hash: string;
     run_request_hash: string; backend: 'diffsol'; backend_version: string;
     algorithm: 'bdf';
   };

@@ -37,7 +37,7 @@ class DocumentationTests(unittest.TestCase):
             paths[f'docs/{name}.md'] = '# Guide\n'
         paths['examples/synthetic/README.md'] = '# Synthetic model\n'
         for name in ('__init__', 'friendly', 'control', 'doctor', 'dataset',
-                     'estimation', 'population', 'diagnostics', 'uncertainty',
+                     'estimation', 'population', 'diagnostics', 'uncertainty', 'sampling',
                      'exposure', 'nca', 'derivatives', 'report', 'interchange',
                      'individual', 'tables', 'plot/__init__', 'plot/style', 'plot/pkpd'):
             paths[f'bindings/python/python/qspquest/{name}.py'] = '"""API fixture."""\n'

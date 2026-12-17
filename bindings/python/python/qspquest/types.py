@@ -136,7 +136,7 @@ class Error(_ErrorRequired, total=False):
     expression: Union[str, None]
     time: Union[float, None]
 
-class ExecutionIdentity(TypedDict):
+class _ExecutionIdentityRequired(TypedDict):
     algorithm: str
     backend: str
     backend_version: str
@@ -150,6 +150,9 @@ class ExecutionIdentity(TypedDict):
     rustflags_sha256: str
     spec_version: str
     target: str
+
+class ExecutionIdentity(_ExecutionIdentityRequired, total=False):
+    build_options_sha256: str
 
 class FitBound(TypedDict):
     lower: Quantity

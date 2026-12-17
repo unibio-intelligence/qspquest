@@ -31,6 +31,11 @@ pub struct EngineIdentity {
     pub target: String,
     pub build_profile: String,
     pub rustflags_sha256: String,
+    /// SHA-256 of the effective Cargo build options (optimization, debug
+    /// assertions, panic strategy, target features and profile overrides).
+    /// Absent from records written before it was introduced.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub build_options_sha256: String,
     pub bound_value_hash: String,
     pub run_request_hash: String,
     pub backend: String,
@@ -223,6 +228,38 @@ fn outcome(value: &Value) -> Outcome {
             expression: None,
         } };
     }
+    if value["analysis_operation"] == "virtual_population"
+        && value["analysis_status"] == "candidate_limit"
+    {
+        return Outcome::ScientificFailure {
+            failure: Failure {
+                input_binding: None,
+                inspection_change: None,
+                input_diagnostic: None,
+                output_requirement: None,
+                code: "candidate_limit".into(),
+                message: "The virtual population stopped at max_candidates before finding the requested count of plausible patients. The partial population is returned.".into(),
+                suggestion: Some("Read analysis.rejected and analysis.simulation_failures: raise max_candidates, or widen the constraints or parameter ranges.".into()),
+                time: None,
+                expression: None,
+            },
+        };
+    }
+    if value["analysis_status"] == "diagnostics_failed" {
+        return Outcome::ScientificFailure {
+            failure: Failure {
+                input_binding: None,
+                inspection_change: None,
+                input_diagnostic: None,
+                output_requirement: None,
+                code: "diagnostics_failed".into(),
+                message: "The posterior sampling diagnostics failed. Returned draws and percentiles are unreliable.".into(),
+                suggestion: Some("Read analysis.warnings: run longer chains, or narrow the bounds or tighten solver settings if points could not be evaluated.".into()),
+                time: None,
+                expression: None,
+            },
+        };
+    }
     Outcome::Success
 }
 
@@ -277,6 +314,7 @@ pub fn attach(value: &mut Value, library_version: &str, capped: bool) {
     let completeness = if !resources.is_empty() {
         Completeness::ResourceLinked
     } else if capped
+        || value["analysis"]["omitted_inline"].is_array()
         || matches!(
             value["trajectory_kind"].as_str(),
             Some("summary_only" | "compact_preview")
@@ -425,6 +463,43 @@ pub fn capability_schema() -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn failed_posterior_diagnostics_are_a_scientific_failure() {
+        let mut value = json!({"analysis_operation":"sample_posterior",
+            "analysis_status":"diagnostics_failed","analysis":{"status":"diagnostics_failed"}});
+        attach(&mut value, "fixture", false);
+        assert_eq!(value["contract"]["status"], "scientific_failure");
+        assert_eq!(value["contract"]["failure"]["code"], "diagnostics_failed");
+        assert_eq!(value["analysis"]["status"], "diagnostics_failed");
+    }
+    #[test]
+    fn incomplete_virtual_populations_are_a_scientific_failure() {
+        let mut value = json!({"analysis_operation":"virtual_population",
+            "analysis_status":"candidate_limit","analysis":{"status":"candidate_limit"}});
+        attach(&mut value, "fixture", false);
+        assert_eq!(value["contract"]["status"], "scientific_failure");
+        assert_eq!(value["contract"]["failure"]["code"], "candidate_limit");
+        assert_eq!(value["analysis"]["status"], "candidate_limit");
+    }
+    #[test]
+    fn native_run_identities_reach_the_contract_unchanged() {
+        // The MCP identity mirrors the core run identity; a field the core adds
+        // must not make `attach` drop the execution identity.
+        let source = "model identity_mirror\ntime_unit = h\nparameters\n k = 1 [1/h]\nstates\n x = 1 [1]\ndynamics\n d/dt(x) = -k * x\noutputs\n y = x [1]\nend\n";
+        let request: qspquest_core::run::RunRequest = serde_json::from_value(json!({"schema":"qspquest.run/v0.1","solver":"diffsol_bdf","budgets":{"solver_callbacks":100000,"output_values":1000,"events":10},"regimen":{"end":{"value":1,"unit":"h"},"samples":[{"value":1,"unit":"h"}],"administrations":[],"rtol":1e-6,"atol":1e-12}})).unwrap();
+        let identity = qspquest_modeling::language::parse(source)
+            .unwrap()
+            .compile()
+            .unwrap()
+            .execute(&request)
+            .unwrap()
+            .identity;
+        let native = serde_json::to_value(&identity).unwrap();
+        assert!(native["build_options_sha256"].is_string());
+        let mut value = json!({"identity": native});
+        attach(&mut value, "fixture", false);
+        assert_eq!(value["contract"]["identity"]["execution"], native);
+    }
     #[test]
     fn core_diagnostics_survive_typed_and_bounded_failure_records() {
         let diagnostic = crate::core::compute::core_error(qspquest_modeling::Error {

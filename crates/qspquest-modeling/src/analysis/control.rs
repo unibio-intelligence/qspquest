@@ -76,3 +76,18 @@ pub fn boundary(
     }
     Ok(())
 }
+
+/// Poll cancellation during work after the last simulation boundary
+/// (estimation, diagnostics, calibration). On cancellation the completed
+/// simulations in `state` are retained, so a resume does not rerun them.
+pub(super) fn after_simulating(
+    budget: &super::common::Budget,
+    control: &mut dyn Control,
+    state: impl FnOnce() -> serde_json::Value,
+) -> Result<()> {
+    if let Err(error) = budget.check() {
+        control.retain(state())?;
+        return Err(error);
+    }
+    Ok(())
+}

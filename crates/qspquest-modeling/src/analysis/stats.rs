@@ -20,7 +20,7 @@ pub fn log_ndtr(z: f64) -> f64 {
     }
 }
 
-#[cfg(test)]
+/// Standard normal distribution function.
 pub fn ndtr(z: f64) -> f64 {
     0.5 * libm::erfc(-z / std::f64::consts::SQRT_2)
 }
@@ -148,6 +148,11 @@ pub fn chi2_1_ppf(confidence: f64) -> f64 {
 /// Linear interpolation in NumPy's two-sided form, exact at both ends.
 fn lerp(a: f64, b: f64, t: f64) -> f64 {
     let d = b - a;
+    if !d.is_finite() {
+        // Endpoints of opposite sign near the largest finite number: weight
+        // each one instead of differencing them.
+        return a * (1.0 - t) + b * t;
+    }
     if t >= 0.5 {
         b - d * (1.0 - t)
     } else {
@@ -186,6 +191,26 @@ pub fn quantile(values: &[f64], probability: f64) -> f64 {
     quantiles(values, &[probability])[0]
 }
 
+/// Average ranks from 1, with ties sharing the mean of their positions.
+pub fn average_ranks(values: &[f64]) -> Vec<f64> {
+    let mut order: Vec<usize> = (0..values.len()).collect();
+    order.sort_by(|&i, &j| values[i].total_cmp(&values[j]));
+    let mut result = vec![0.0; values.len()];
+    let mut start = 0;
+    while start < order.len() {
+        let mut end = start + 1;
+        while end < order.len() && values[order[end]] == values[order[start]] {
+            end += 1;
+        }
+        let rank = (start + end + 1) as f64 / 2.0;
+        for &i in &order[start..end] {
+            result[i] = rank;
+        }
+        start = end;
+    }
+    result
+}
+
 pub fn median(values: &[f64]) -> f64 {
     quantile(values, 0.5)
 }
@@ -194,15 +219,172 @@ pub fn mean(values: &[f64]) -> f64 {
     values.iter().sum::<f64>() / values.len() as f64
 }
 
+/// Power of two near `magnitude` (a finite positive largest absolute value),
+/// so dividing by it is exact and leaves values in [-2, 2].
+pub fn binary_scale(magnitude: f64) -> f64 {
+    // Built from the bit pattern (powi underflows to zero for subnormal
+    // powers) and clamped at the smallest subnormal so it is never zero.
+    let exponent = (magnitude.log2().ceil() as i32 - 1).clamp(-1074, 1023);
+    if exponent >= -1022 {
+        f64::from_bits(((exponent + 1023) as u64) << 52)
+    } else {
+        f64::from_bits(1_u64 << (exponent + 1074))
+    }
+}
+
+/// Mean and SD of `values`, weighted by `weights` (summing to one; SD with
+/// no correction) or, without weights, with the n - 1 sample SD. Computed on
+/// an exactly rescaled copy and converted back after the square root, so a
+/// representable SD survives when its variance would underflow or overflow.
+/// The SD is NaN for fewer than two unweighted values; both are NaN for
+/// empty or non-finite input.
+pub fn mean_sd(values: &[f64], weights: Option<&[f64]>) -> (f64, f64) {
+    let n = values.len();
+    let magnitude = values.iter().fold(0.0_f64, |a, v| {
+        if a.is_nan() || !v.is_finite() {
+            f64::NAN
+        } else {
+            a.max(v.abs())
+        }
+    });
+    if n == 0 || magnitude.is_nan() {
+        return (f64::NAN, f64::NAN);
+    }
+    if magnitude == 0.0 {
+        return (
+            0.0,
+            if weights.is_none() && n < 2 {
+                f64::NAN
+            } else {
+                0.0
+            },
+        );
+    }
+    let scale = binary_scale(magnitude);
+    let u: Vec<f64> = values.iter().map(|v| v / scale).collect();
+    let (m, var) = match weights {
+        Some(w) => {
+            let m: f64 = w.iter().zip(&u).map(|(w, v)| w * v).sum();
+            (m, w.iter().zip(&u).map(|(w, v)| w * (v - m).powi(2)).sum())
+        }
+        None if n < 2 => (u[0], f64::NAN),
+        None => (mean(&u), variance(&u, 1)),
+    };
+    (m * scale, var.sqrt() * scale)
+}
+
 /// Variance with `ddof` degrees of freedom removed.
 pub fn variance(values: &[f64], ddof: usize) -> f64 {
     let m = mean(values);
     values.iter().map(|v| (v - m).powi(2)).sum::<f64>() / (values.len() - ddof) as f64
 }
 
+/// Autocovariances `sum_i (x_i - m)(x_{i+lag} - m) / n` of `values` about
+/// `center` for every lag `0..n`, by a zero-padded FFT in O(n log n).
+pub fn autocovariances(values: &[f64], center: f64) -> Vec<f64> {
+    let n = values.len();
+    if n == 0 {
+        return Vec::new();
+    }
+    let size = (2 * n).next_power_of_two();
+    let mut re: Vec<f64> = values.iter().map(|v| v - center).collect();
+    re.resize(size, 0.0);
+    let mut im = vec![0.0; size];
+    fft(&mut re, &mut im, false);
+    for (r, i) in re.iter_mut().zip(im.iter_mut()) {
+        *r = *r * *r + *i * *i;
+        *i = 0.0;
+    }
+    fft(&mut re, &mut im, true);
+    re.truncate(n);
+    for value in &mut re {
+        *value /= size as f64 * n as f64;
+    }
+    re
+}
+
+/// In-place iterative radix-2 FFT; `inverse` uses the conjugate twiddles and
+/// leaves the 1/size scaling to the caller.
+fn fft(re: &mut [f64], im: &mut [f64], inverse: bool) {
+    let size = re.len();
+    let mut j = 0;
+    for i in 1..size {
+        let mut bit = size >> 1;
+        while j & bit != 0 {
+            j ^= bit;
+            bit >>= 1;
+        }
+        j |= bit;
+        if i < j {
+            re.swap(i, j);
+            im.swap(i, j);
+        }
+    }
+    let sign = if inverse { 1.0 } else { -1.0 };
+    let mut length = 2;
+    while length <= size {
+        let angle = sign * 2.0 * std::f64::consts::PI / length as f64;
+        for start in (0..size).step_by(length) {
+            for k in 0..length / 2 {
+                let (s, c) = (angle * k as f64).sin_cos();
+                let (a, b) = (start + k, start + k + length / 2);
+                let tr = re[b] * c - im[b] * s;
+                let ti = re[b] * s + im[b] * c;
+                re[b] = re[a] - tr;
+                im[b] = im[a] - ti;
+                re[a] += tr;
+                im[a] += ti;
+            }
+        }
+        length <<= 1;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mean_and_sd_survive_extreme_magnitudes() {
+        let base = [1.0, 2.0, 4.0, 7.0];
+        let (m, sd) = mean_sd(&base, None);
+        let weights = [0.1, 0.2, 0.3, 0.4];
+        let (wm, wsd) = mean_sd(&base, Some(&weights));
+        // Squares of deviations near 1e200 overflow and near 1e-200 underflow.
+        for factor in [1e200, 1e-200] {
+            let scaled: Vec<f64> = base.iter().map(|v| v * factor).collect();
+            let (sm, ssd) = mean_sd(&scaled, None);
+            assert!((sm / factor - m).abs() < 1e-12 && (ssd / factor - sd).abs() < 1e-12);
+            let (sm, ssd) = mean_sd(&scaled, Some(&weights));
+            assert!((sm / factor - wm).abs() < 1e-12 && (ssd / factor - wsd).abs() < 1e-12);
+        }
+        assert!((sd - variance(&base, 1).sqrt()).abs() < 1e-15);
+        assert!(mean_sd(&[3.0], None).1.is_nan());
+        // Interpolating across endpoints whose difference overflows.
+        let wide = quantiles_sorted(&[-1.5e308, 0.5e308], &[0.5]);
+        assert_eq!(wide[0], -5e307);
+        // The smallest subnormal still gets a nonzero scale.
+        let tiny = f64::from_bits(1);
+        assert!(binary_scale(tiny) > 0.0);
+        let (tm, tsd) = mean_sd(&[0.0, tiny], None);
+        assert!(tm.is_finite() && tsd.is_finite() && tsd > 0.0);
+    }
+
+    #[test]
+    fn fft_autocovariances_match_the_direct_sums() {
+        let values: Vec<f64> = (0..37)
+            .map(|i| ((i * 7919) % 101) as f64 / 13.0 - 3.0)
+            .collect();
+        let center = mean(&values);
+        let fast = autocovariances(&values, center);
+        for (lag, value) in fast.iter().enumerate() {
+            let direct = (0..values.len() - lag)
+                .map(|i| (values[i] - center) * (values[i + lag] - center))
+                .sum::<f64>()
+                / values.len() as f64;
+            assert!((value - direct).abs() < 1e-12, "{lag}: {value} {direct}");
+        }
+    }
 
     #[test]
     fn quantiles_of_a_sample_with_nan_are_nan() {

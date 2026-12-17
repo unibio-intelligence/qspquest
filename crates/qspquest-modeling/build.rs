@@ -151,6 +151,48 @@ fn main() {
                 .as_bytes()
         )
     );
+    // Effective build options that the profile name and RUSTFLAGS miss:
+    // the optimization and debug levels Cargo resolved, code-generation
+    // cfgs, and profile overrides given through the environment. Profile
+    // settings in manifests and .cargo/config.toml are in the source hash.
+    // Presence is part of each value: Cargo sets CARGO_CFG_DEBUG_ASSERTIONS
+    // to an empty string when debug assertions are on and leaves it unset
+    // when they are off.
+    let present = |value: String| format!("set:{value}");
+    let mut options: Vec<(String, String)> = [
+        "OPT_LEVEL",
+        "DEBUG",
+        "CARGO_CFG_DEBUG_ASSERTIONS",
+        "CARGO_CFG_PANIC",
+        "CARGO_CFG_TARGET_FEATURE",
+    ]
+    .iter()
+    .map(|key| {
+        let value = env::var(key).map_or_else(|_| "unset".to_string(), present);
+        (key.to_string(), value)
+    })
+    .chain(
+        // vars_os: an unrelated non-UTF-8 variable must not panic the build.
+        env::vars_os().filter_map(|(key, value)| {
+            let key = key.into_string().ok()?;
+            key.starts_with("CARGO_PROFILE_")
+                .then(|| (key, present(value.to_string_lossy().into_owned())))
+        }),
+    )
+    .collect();
+    options.sort();
+    let mut fingerprint = Sha256::new();
+    for (key, value) in &options {
+        println!("cargo:rerun-if-env-changed={key}");
+        fingerprint.update((key.len() as u64).to_be_bytes());
+        fingerprint.update(key.as_bytes());
+        fingerprint.update((value.len() as u64).to_be_bytes());
+        fingerprint.update(value.as_bytes());
+    }
+    println!(
+        "cargo:rustc-env=QSPQUEST_BUILD_OPTIONS_SHA256=sha256:{:x}",
+        fingerprint.finalize()
+    );
     let rustc = Command::new(env::var("RUSTC").unwrap())
         .arg("--version")
         .output()

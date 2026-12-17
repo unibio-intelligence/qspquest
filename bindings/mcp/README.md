@@ -294,7 +294,8 @@ implementation that Python, R, `qspquest analyze` and
 [analysis guide](../../docs/ANALYSIS.md)). Its `request` is a
 `qspquest.analysis/v0.2` envelope `{schema, operation, arguments}` with operation
 `fit_data`, `fit_population`, `visual_predictive_check`, `profile_likelihood`,
-`bootstrap_population`, `event_sensitivities`, `exposure_summary` or
+`bootstrap_population`, `event_sensitivities`, `global_sensitivity`,
+`virtual_population`, `sample_posterior`, `exposure_summary` or
 `fit_diagnostics`. Arguments use native parameter names and units, ordered arrays
 of named parameter records, and complete `qspquest.run/v0.1` runs; friendly
 doses and aliases are not applied inside them. For example, to fit clearance on
@@ -316,8 +317,10 @@ parameter, error, random-effect and percentile specifications and integer
 controls, prepares every embedded run at the initial or typical parameter
 values without integrating it, and checks observation rows and units against
 the prepared grid. It runs no simulation and draws no random numbers; it reports
-`max_simulations`, the exact `required_simulations` of a VPC, comparison or
-event-sensitivity request, and the checks left to execution. Execute with the
+`max_simulations`, the exact `required_simulations` of a VPC, comparison,
+event-sensitivity or global-sensitivity request and the count for posterior
+sampling without initialization retries (a virtual population reports only its
+ceiling, because its candidate count depends on the acceptance rate), and the checks left to execution. Execute with the
 returned `expected_plan_hash`. The result keeps the native record verbatim under
 `analysis`, with `analysis_operation`, `analysis_status` and the analysis
 `identity`; an analysis covers many simulations, so its contract identity scope
@@ -326,7 +329,7 @@ is `metadata`. Local results larger than the inline budget are linked through
 
 Released library models run visual predictive checks, event sensitivities and
 record analyses. The estimation analyses (`fit_data`, `fit_population`,
-`profile_likelihood`, `bootstrap_population`) need a qualified fitting contract
+`profile_likelihood`, `bootstrap_population`, `sample_posterior`) need a qualified fitting contract
 for the library version; none declares one yet, so supply the model source as an
 explicitly labeled user candidate for exploratory estimation.
 
@@ -337,9 +340,10 @@ with `output` the result adds the native `comparison` record of the solved
 members (exposure metrics and paired differences against the first regimen,
 `variability: none`, no extra simulation) and a scalar `comparison_summary`
 that compaction never drops. With a `population` block
-(`parameters` as ordered `{name, value, unit}` typical values, `omega`, and
-optionally `random_effects`, `subjects`, `seed`, `threshold`, `percentiles`,
-`parameter_draws`, `max_simulations` and `workers`) each member is prepared
+(`parameters` as ordered `{name, value, unit}` typical values, `omega`,
+`parameter_draws` or both, and optionally `random_effects` (with `omega`),
+`subjects`, `seed`, `threshold`, `percentiles`, `max_simulations` and
+`workers`) each member is prepared
 exactly as a deterministic member, and the effective native runs become the
 labelled regimens of the native paired comparison: the same virtual subjects
 receive every regimen, and the result reports curve and exposure percentiles,
