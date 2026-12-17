@@ -19,7 +19,9 @@ the JSON schemas); analysis records are in `qspquest.analysis_types`.
 
 `CompiledModel.run`, the analysis methods on `CompiledModel`,
 `CompiledSensitivities.run` and the dataset's `fit` method return
-`AnalysisResult`. Call `.summary()` or `.rows()` without extra dependencies.
+`AnalysisResult`. Call `.summary()` without extra dependencies; `.rows()`
+returns trajectory and fitted-observation rows, so it does not apply to
+`global_sensitivity`, `virtual_population` or `sample_posterior`.
 `.to_frame()` needs the notebook extra, and `.plot()` needs Matplotlib.
 Standalone analysis functions still return plain dictionaries.
 
@@ -240,11 +242,116 @@ your analysis justifies it. Never read a bound as a confidence endpoint.
 - `CompiledModel.compare_regimens(...)`: pair the same virtual subjects across
   up to 25 named requests; return curve/metric percentiles and paired exposure
   differences. Optional quantity-valued `parameter_draws` propagate parameter
-  uncertainty separately from IIV. No measurement error is added to latent
-  concentration trajectories. Without `omega`, `random_effects` and
+  uncertainty separately from IIV. With `parameter_draws`, `omega` is optional:
+  without it each virtual subject takes one draw (chosen from its own random
+  substream) and has no random effect, `random_effects` is refused and
+  `variability` is `"parameter_draws_only"`. No measurement error is added to
+  latent concentration trajectories. Without `omega`, `random_effects` and
   `parameter_draws` the comparison is deterministic: one subject, no random
   draws, median percentiles only and `variability: "none"`; `parameters` is
   then optional, and `subjects` above one or a `seed` is refused.
+- `CompiledModel.global_sensitivity(run, parameters, readouts, ...)`:
+  variance-based (Sobol) global sensitivity of scalar readouts to parameters
+  drawn independently from declared distributions. First-order indices use the
+  Saltelli 2010 estimator [11], total-order indices the Jansen estimator [12]
+  and optional `second_order` interaction indices the Saltelli 2002 estimator
+  [13]. Each of `base_samples` (16..65536, default 512) pseudo-random base
+  samples costs d + 2 simulations, or 2d + 2 with second order, for d
+  parameters; requests over `max_simulations` are refused before simulating,
+  as are requests whose estimation work ((`bootstrap` + 1) × base samples ×
+  readouts × index terms) exceeds 10⁹. Value readouts use the same planned-row
+  check as virtual populations.
+  Intervals are percentile bootstraps over base samples (`bootstrap`, default
+  200); a resample whose indices are undefined (it omits every sample where
+  the readout varies) is dropped, `bootstrap_replicates` counts the usable
+  ones, and the intervals are omitted when more than 10% are undefined. The result also reports partial rank correlation coefficients (PRCC)
+  with Fisher-z p-values; a coefficient is null when the other parameters
+  determine the readout's ranks, and every p-value is null for a filtered
+  design (below). Failed samples are dropped up to
+  `max_failure_fraction` and listed with a warning, and `design` becomes
+  `"filtered"`: the retained samples are no longer draws from the declared
+  distributions, so the indices are exploratory, not a Sobol decomposition.
+  Indices assume independent inputs; with
+  small samples first-order estimates can be slightly negative and should be
+  read as zero within their intervals.
+- `CompiledModel.virtual_population(run, parameters, readouts, constraints=...)`:
+  draw candidate patients from the parameter distributions, simulate each and
+  keep the first `count` (1..10000) whose readouts fall within every
+  `constraints` range (plausible patients). Candidates run in fixed batches,
+  each with its own random substream, so the result is independent of
+  `workers`. The search stops at `max_candidates` (default 20 × `count`) with
+  status `candidate_limit` and reports rejections per constraint
+  (`rejected`; a candidate counts once for each constraint it fails) and
+  failed simulations (`simulation_failures`) separately. Optional `calibration` targets (1–8 readouts with a mean
+  and SD on a linear or log scale) reweight the plausible patients by maximum
+  entropy moment matching [14] and select `count` of them by systematic
+  resampling. Calibration matches means and SDs only, not whole distributions,
+  and warns when the weights leave less than 10% effective sample size. With
+  fewer than ten plausible patients, or a non-positive value on a log-scale
+  target, calibration is `not_attempted` and the uncalibrated population is
+  returned. `acceptance_rate` counts the plausible candidates of the last
+  batch beyond `count` (`surplus_plausible`).
+  `parameter_draws` from the result can be passed to `compare_regimens`.
+  They are the resampled patients only when calibration is `attained`
+  (`calibration.parameter_draws` is `calibrated`); otherwise they are the
+  plausible population, each patient once (`uncalibrated`, with a warning).
+  Failed simulations (solver, domain, a broken declared invariant or one run
+  exhausting its own `budgets`) are excluded, so the population is conditioned on
+  simulating successfully; a warning and `interpretation` say so, and
+  `acceptance_rate` then counts candidates that both simulate and satisfy the
+  constraints. Value readouts check that each sampled result row keeps its
+  planned time and side; a sampled parameter that moves an event across a
+  sample time is refused (`unsupported`), as in `sample_posterior`. They hold model parameters only (distributions on request paths are
+  omitted), and `compare_regimens` refuses zero or negative parameter values,
+  so draws from a distribution that allows them cannot be passed on.
+- `CompiledModel.sample_posterior(parameters, error, run=..., observations=...)`:
+  Bayesian parameter estimation by adaptive random-walk Metropolis [15]. Each
+  parameter's `distribution` is its prior; sampling runs on a logit scale of
+  the bounds with the Jacobian included. During `warmup` only, the proposal
+  scale adapts toward 0.234 acceptance and the proposal covariance adapts in
+  windows; post-warmup draws use a fixed kernel. Errors take the `fit_data`
+  forms, per output when `experiments` combine several runs; fitted SDs get
+  log-uniform priors on their bounds. Diagnostics follow Vehtari et al. [16]:
+  rank-normalized split R̂, bulk and tail effective sample size and the Monte
+  Carlo standard error of the mean. The status is `diagnostics_failed` with a
+  single chain (its split R̂ compares two halves of one trajectory, not
+  independent chains), when R̂ > 1.01, bulk or tail ESS < 100 per chain, a diagnostic is undefined, or
+  any point inside the prior bounds could not be evaluated (a solver, domain,
+  invariant, per-run budget or likelihood failure, while sampling or searching for a start; counted
+  per chain as `evaluation_failures`): such a rejection removes a region from
+  the posterior without evidence that it has low density, so it is reported
+  as a failure rather than as low posterior density;
+  the result also warns about acceptance outside 0.05–0.7 and medians near a
+  bound. Results include posterior percentiles, the sampled draw with the
+  highest posterior density in the reported units
+  (`maximum_a_posteriori_draw`), optional percentiles of the model prediction
+  at each observation row (`posterior_predictive`, kind
+  `model_prediction_without_residual_error`) and up to 1000 thinned
+  `parameter_draws`, with the same restrictions as virtual-population draws
+  when passed to `compare_regimens`. `parameter_draws` is empty when the
+  diagnostics fail, because the comparison would not carry this status;
+  `chain_records` keep every draw. The prediction percentiles describe
+  uncertainty in the model output only; intervals for new observations also
+  need the residual error, so they are wider. A checkpoint keeps completed chains;
+  a chain interrupted by cancellation reruns from its start with the same
+  draws on resume and its partial work is not charged twice. Random-walk
+  Metropolis mixes slowly for many parameters or strongly correlated
+  posteriors; lengthen chains until diagnostics pass rather than reading a
+  failed result. There are no hierarchical (population) priors.
+- The three operations above accept `seed`, `workers` (results do not depend
+  on it) and `max_simulations`, and from Python a `control` for progress
+  (completed base samples, candidate batches or chains), cancellation and
+  checkpoint resume. A checkpoint charges only the work it
+  keeps (completed samples, batches or chains); interrupted work reruns with
+  the same draws on resume, so a resumed request fits the budget it was
+  admitted under. Distributions are `uniform`,
+  `log_uniform`, `normal` (`mean`, `sd`) and `lognormal` (`median`,
+  `sd_log`), all truncated to the parameter bounds. Readouts are a sampled
+  value (`row`) or an `exposure_summary` metric (`auc`, `cmax`, `cmin`,
+  `tmax`, `endpoint`, `time_above_threshold`); metrics need result rows that
+  `exposure_summary` can integrate (ordered times spanning a positive
+  duration, with duplicate times pre then post). See the
+  [uncertainty analysis tutorial](tutorials/uncertainty-analysis.md).
 - `CompiledModel.event_sensitivities(...)`: run the complete native regimen at
   two central-difference step sizes. Parameters can select a declared model
   binding, an initial-state override, or a scheduled administration quantity
@@ -262,8 +369,10 @@ your analysis justifies it. Never read a bound as a confidence endpoint.
 - `read_table(path)`: read a saved CSV table with its `.manifest.json` (MCP
   `save_csv`, CLI or Python first run), with units from the manifest.
 - `qspquest.plot` and `to_frame(result, table)`: journal-sized figures and
-  long tables with unit columns for every result above. They need the `plot`
-  extra. See [publication figures](tutorials/publication-figures.md).
+  long tables with unit columns for every result above except
+  `global_sensitivity`, `virtual_population` and `sample_posterior`, whose
+  records are read as dictionaries (`summary()` still works). They need
+  the `plot` extra. See [publication figures](tutorials/publication-figures.md).
 
 ## Inputs and work limits
 
@@ -295,6 +404,18 @@ time, lag, infusion duration and repeat interval. Model parameters without a
 path, including lag parameters defined in the model, are set as usual.
 Central sensitivities require interior bounds and fixed observation times away
 from moving discontinuities.
+
+Through MCP, on a host with no result storage, a `global_sensitivity`,
+`virtual_population` or `sample_posterior` response that exceeds the inline
+response budget as a whole is reduced one step at a time until it fits:
+first the per-draw arrays (`virtual_patients`, `parameter_draws`,
+`chain_records`), then the request echo (`effective_request_hash` remains),
+then every table but status, diagnostics, calibration, warnings and
+identity, and finally warnings beyond the first 20, fewer if they are long
+(`warnings_omitted` counts them). Each omitted part is listed in
+`omitted_inline`, and such responses are `summary_only`. If the retained
+fields alone still exceed the budget, the call fails with
+`result_output_budget`.
 
 `max_simulations` caps the total number of simulations; bootstrap and profile
 workflows share it across their subfits. Each simulation also has its own
@@ -337,8 +458,8 @@ External benchmark results and source-derived examples are maintained in [QSPQue
 
 ## Random streams and reproducibility
 
-Stochastic analyses (population fits, VPCs, bootstraps and regimen
-comparisons) draw from SplitMix64 streams with open-interval uniforms and
+Stochastic analyses (population fits, VPCs, bootstraps, regimen
+comparisons, global sensitivity, virtual populations and posterior sampling) draw from SplitMix64 streams with open-interval uniforms and
 Box–Muller normals. Each independent unit of work, such as a VPC replicate, a
 bootstrap replicate or a virtual subject, has its own substream. Its state is
 the first 64 bits of the SHA-256 digest of the canonical JSON record
@@ -369,7 +490,8 @@ simulation counts differ.
 R provides the same analyses, under the same names, as functions of a
 compiled model: `fit_data`, `fit_population`, `fit_diagnostics`,
 `visual_predictive_check`, `profile_likelihood`, `bootstrap_population`,
-`exposure_summary`, `compare_regimens` and `event_sensitivities`. Fitting
+`exposure_summary`, `compare_regimens`, `event_sensitivities`,
+`global_sensitivity`, `virtual_population` and `sample_posterior`. Fitting
 specifications are named lists, in the order that defines `omega`. Data-frame
 fits use `individual_fit_data_requests` and `fit_individual_data`. Checkpoints and
 progress callbacks are available from Python only.
@@ -413,7 +535,8 @@ Population fitting, VPCs and subject bootstraps accept `control=AnalysisControl`
 for progress, cancellation and JSON restart checkpoints. Restart needs the same
 inputs, code, model, build and numerical environment. Simulations rerun to
 check a checkpoint count toward the budget. Canceling returns no partial
-results. See [controls](site/controls.md) and the
+results. A checkpoint above 200 MB cannot be resumed, so a save that would
+exceed it fails and keeps the previous checkpoint. See [controls](site/controls.md) and the
 [synthetic OMEX tutorial](site/interchange.md).
 
 You can change the VPC worker count when resuming. On cancellation, running
@@ -457,3 +580,23 @@ same random draws on resume. Allow sufficient budget for this additional work.
 10. Efron B, Tibshirani RJ. *An Introduction to the Bootstrap*. Chapman &
     Hall/CRC; 1994.
     [doi:10.1201/9780429246593](https://doi.org/10.1201/9780429246593)
+11. Saltelli A, Annoni P, Azzini I, Campolongo F, Ratto M, Tarantola S.
+    Variance based sensitivity analysis of model output. Design and estimator
+    for the total sensitivity index. *Comput Phys Commun*. 2010;181(2):259–270.
+    [doi:10.1016/j.cpc.2009.09.018](https://doi.org/10.1016/j.cpc.2009.09.018)
+12. Jansen MJW. Analysis of variance designs for model output. *Comput Phys
+    Commun*. 1999;117(1–2):35–43.
+    [doi:10.1016/S0010-4655(98)00154-4](https://doi.org/10.1016/S0010-4655(98)00154-4)
+13. Saltelli A. Making best use of model evaluations to compute sensitivity
+    indices. *Comput Phys Commun*. 2002;145(2):280–297.
+    [doi:10.1016/S0010-4655(02)00280-1](https://doi.org/10.1016/S0010-4655(02)00280-1)
+14. Csiszár I. I-divergence geometry of probability distributions and
+    minimization problems. *Ann Probab*. 1975;3(1):146–158.
+    [doi:10.1214/aop/1176996454](https://doi.org/10.1214/aop/1176996454)
+15. Haario H, Saksman E, Tamminen J. An adaptive Metropolis algorithm.
+    *Bernoulli*. 2001;7(2):223–242.
+    [doi:10.2307/3318737](https://doi.org/10.2307/3318737)
+16. Vehtari A, Gelman A, Simpson D, Carpenter B, Bürkner PC. Rank-normalization,
+    folding, and localization: an improved R̂ for assessing convergence of
+    MCMC. *Bayesian Anal*. 2021;16(2):667–718.
+    [doi:10.1214/20-BA1221](https://doi.org/10.1214/20-BA1221)

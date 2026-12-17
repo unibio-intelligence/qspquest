@@ -452,8 +452,8 @@ pub struct NamedQuantity {
 pub struct PopulationComparison {
     /// Ordered typical values of the parameters that vary between subjects; their order defines omega. These names may not also be shared or member parameter overrides.
     pub parameters: Vec<NamedQuantity>,
-    /// Covariance of the log-scale random effects (variances on the diagonal), in random_effects order.
-    pub omega: Vec<Vec<f64>>,
+    /// Covariance of the log-scale random effects (variances on the diagonal), in random_effects order. Optional with parameter_draws: each subject then takes one draw and has no random effect.
+    pub omega: Option<Vec<Vec<f64>>>,
     /// Parameters with random effects, 1..8 of parameters; default all of them.
     pub random_effects: Option<Vec<String>>,
     /// Virtual subjects, 1..2000; default 100.
@@ -631,7 +631,7 @@ pub struct MorrisAnalysis {
 pub struct AnalysisWorkflow {
     /// Library, scenario or source model. exposure_summary and fit_diagnostics read a supplied result record and still name the model that produced it.
     pub model: ModelRef,
-    /// Complete qspquest.analysis/v0.2 envelope {schema, operation, arguments}: fit_data, fit_population, visual_predictive_check, profile_likelihood, bootstrap_population, event_sensitivities, exposure_summary or fit_diagnostics. Runs use native names and units; parameters are ordered arrays of named records. Arguments match qspquest analyze and CompiledSimulation.analyze; the MCP README has a worked example.
+    /// Complete qspquest.analysis/v0.2 envelope {schema, operation, arguments}: fit_data, fit_population, visual_predictive_check, profile_likelihood, bootstrap_population, event_sensitivities, global_sensitivity, virtual_population, sample_posterior, exposure_summary or fit_diagnostics. Runs use native names and units; parameters are ordered arrays of named records. Arguments match qspquest analyze and CompiledSimulation.analyze; the MCP README has a worked example.
     #[schemars(with = "JsonValueSchema")]
     pub request: Value,
     /// Optional exact plan_run digest; refuses changed inputs or execution context.

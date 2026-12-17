@@ -10,6 +10,10 @@ import threading
 from . import _native
 from ._analysis import fail, integer
 
+# Largest checkpoint file read on resume; a save that would exceed it fails
+# and keeps the previous, resumable file.
+MAX_CHECKPOINT_BYTES = 200_000_000
+
 
 class AnalysisControl:
     """Progress callback, cooperative cancellation, and optional restart state.
@@ -73,7 +77,7 @@ class AnalysisControl:
             fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
             try:
                 info = os.fstat(fd)
-                if not stat.S_ISREG(info.st_mode) or info.st_size > 200000000:
+                if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_CHECKPOINT_BYTES:
                     fail(
                         "checkpoint must be a regular JSON file below 200 MB",
                         "checkpoint",
@@ -145,14 +149,19 @@ class AnalysisControl:
             },
             allow_nan=False,
             separators=(",", ":"),
-        )
+        ).encode()
+        if len(document) > MAX_CHECKPOINT_BYTES:
+            fail(
+                "checkpoint would exceed 200 MB and could not be resumed; the previous checkpoint was kept. Reduce the work per analysis (for example fewer samples or readouts)",
+                "checkpoint",
+            )
         path = self.checkpoint
         path.parent.mkdir(parents=True, exist_ok=True)
         if path.is_symlink() or (path.exists() and not path.is_file()):
             fail("checkpoint destination must be a regular file", "checkpoint")
         fd, temporary = tempfile.mkstemp(prefix=path.name + ".", dir=path.parent)
         try:
-            with os.fdopen(fd, "w", encoding="utf-8") as target:
+            with os.fdopen(fd, "wb") as target:
                 target.write(document)
                 target.flush()
                 os.fsync(target.fileno())

@@ -1,6 +1,6 @@
 Third-party Rust dependency notices
 
-Cargo.lock SHA-256: 549158fde93c8cd14048b56362116bc129df7834584f5ec4681d8ac56b1ab0e0
+Cargo.lock SHA-256: 5718703dc12f084f1ef75ed746004132ad356c75d9245f1e100dc494be010591
 
 These notices cover the locked native and WebAssembly dependencies of the
 supported engine and bindings, including optional MCP sandbox features and

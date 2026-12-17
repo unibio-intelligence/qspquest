@@ -28,6 +28,7 @@ def api_text():
         "population",
         "diagnostics",
         "uncertainty",
+        "sampling",
         "exposure",
         "nca",
         "derivatives",

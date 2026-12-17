@@ -103,6 +103,7 @@ impl CompiledSensitivityDocument {
             target: env!("QSPQUEST_TARGET").into(),
             build_profile: env!("QSPQUEST_PROFILE").into(),
             rustflags_sha256: env!("QSPQUEST_RUSTFLAGS_SHA256").into(),
+            build_options_sha256: env!("QSPQUEST_BUILD_OPTIONS_SHA256").into(),
             bound_value_hash: canonical_hash(
                 &serde_json::json!({"values":bound.primal.values,"initial_states":bound.initial()}),
             )?,

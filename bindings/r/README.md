@@ -15,13 +15,13 @@ bytes; model text and requests up to one million bytes.
 
 ## Installation
 
-On Linux and macOS, use the matching `qspquest_0.1.2.tar.gz` source archive
+On Linux and macOS, use the matching `qspquest_0.2.0.tar.gz` source archive
 for the examples below. Install R, a compatible C compiler, and Rust 1.89 or
 newer with Cargo on `PATH`. Run these commands from the archive's directory.
 
 ```r
 install.packages("jsonlite", repos = "https://cloud.r-project.org")
-install.packages("qspquest_0.1.2.tar.gz", repos = NULL, type = "source")
+install.packages("qspquest_0.2.0.tar.gz", repos = NULL, type = "source")
 library(qspquest)
 packageVersion("qspquest")
 vignette("dose-simulation-and-fitting", package = "qspquest")
@@ -31,7 +31,7 @@ The installed tutorial uses `run_request()`, `bolus_dose()`, and
 `individual_fit_request()` to simulate a dose, fit concentrations from a CSV
 file, and plot observed versus predicted values.
 
-Expected version: `0.1.2`. The archive contains the Rust workspace and builds the
+Expected version: `0.2.0`. The archive contains the Rust workspace and builds the
 native engine locally. Cargo downloads locked registry dependencies on the first
 installation. An offline installation requires those dependencies already cached;
 set `CARGO_NET_OFFLINE=true` to require offline operation. The package links to
@@ -51,7 +51,7 @@ checkout with the locked Cargo dependencies cached, run:
 
 ```sh
 python3 scripts/prepare-r-source.py /tmp/qspquest-cran --cran
-R CMD check --as-cran --no-manual /tmp/qspquest-cran/qspquest_0.1.2.tar.gz
+R CMD check --as-cran --no-manual /tmp/qspquest-cran/qspquest_0.2.0.tar.gz
 ```
 
 The archive includes a versioned HTML vignette generated from the source with

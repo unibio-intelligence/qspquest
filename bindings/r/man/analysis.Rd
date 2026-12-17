@@ -9,12 +9,16 @@
 \alias{exposure_summary}
 \alias{compare_regimens}
 \alias{event_sensitivities}
+\alias{global_sensitivity}
+\alias{virtual_population}
+\alias{sample_posterior}
 \title{Native Analysis Workflows}
 \description{Fit bounded parameters and residual standard deviations, fit
 population models by stochastic approximation expectation-maximization (SAEM),
 compute likelihood profiles, subject bootstraps, visual predictive checks,
-sampled-trajectory exposure metrics, paired regimen comparisons and checked
-event-time derivatives. Every simulation runs in the QSPQuest engine, and R and
+sampled-trajectory exposure metrics, paired regimen comparisons, checked
+event-time derivatives, Sobol global sensitivity indices, virtual populations
+and Bayesian posterior samples. Every simulation runs in the QSPQuest engine, and R and
 Python call the same native implementation.}
 \usage{
 run_analysis(model, operation, arguments)
@@ -37,12 +41,23 @@ bootstrap_population(model, subjects, parameters, omega, error,
   replicates = 100L, confidence = 0.95, seed = 1009L,
   minimum_success_fraction = 0.8, max_simulations = 1000000L, ...)
 exposure_summary(result, output, threshold = NULL)
-compare_regimens(model, regimens, parameters, omega, output,
+compare_regimens(model, regimens, parameters, omega = NULL, output,
   random_effects = NULL, subjects = 100L, seed = 1009L, threshold = NULL,
   percentiles = c(0.05, 0.5, 0.95), parameter_draws = NULL,
   max_simulations = 50000L, workers = 1L)
 event_sensitivities(model, run, parameters, relative_step = 1e-3,
   relative_tolerance = 0.02, absolute_tolerance = 1e-6, max_simulations = 1000L)
+global_sensitivity(model, run, parameters, readouts, base_samples = 512L,
+  second_order = FALSE, bootstrap = 200L, confidence = 0.95, seed = 1009L,
+  max_failure_fraction = 0, max_simulations = 100000L, workers = 1L)
+virtual_population(model, run, parameters, readouts, constraints = NULL,
+  count = 100L, max_candidates = NULL, calibration = NULL, seed = 1009L,
+  max_simulations = 100000L, workers = 1L)
+sample_posterior(model, parameters, error, run = NULL, observations = NULL,
+  experiments = NULL, chains = 4L, warmup = 1000L, samples = 1000L, thin = 1L,
+  initialization = c("prior", "initial"), percentiles = c(0.025, 0.5, 0.975),
+  posterior_predictive = TRUE, seed = 1009L, max_initialization_attempts = 20L,
+  max_simulations = 200000L, workers = 1L)
 }
 \arguments{
 \item{model}{A compiled model returned by \code{compile_model}.}
@@ -61,7 +76,9 @@ list with \code{initial}, \code{lower} and \code{upper}.}
 \item{subjects}{A list of subjects, each with \code{run}, \code{observations},
 optional \code{id} and optional \code{covariates}. In \code{compare_regimens},
 the number of virtual subjects.}
-\item{omega}{Random-effect covariance matrix, in parameter order.}
+\item{omega}{Random-effect covariance matrix, in parameter order. In
+\code{compare_regimens} it may be \code{NULL} when \code{parameter_draws} are
+given: each virtual subject then takes one draw and has no random effect.}
 \item{covariates}{Covariate effects. For fitting, each has \code{parameter},
 \code{covariate}, \code{reference}, \code{initial}, \code{lower} and
 \code{upper}; for predictive checks, \code{parameter}, \code{covariate},
@@ -96,6 +113,31 @@ intervals.}
 from a bootstrap, to propagate parameter uncertainty.}
 \item{relative_step, relative_tolerance, absolute_tolerance}{Central-difference
 step and agreement tolerances.}
+\item{readouts}{For \code{global_sensitivity} and \code{virtual_population}, a
+list of readouts, each with \code{output}, \code{metric} (\code{"value"},
+\code{"auc"}, \code{"cmax"}, \code{"cmin"}, \code{"tmax"}, \code{"endpoint"} or
+\code{"time_above_threshold"}), \code{row} for values, \code{threshold} and an
+optional \code{name}. In these functions and \code{sample_posterior} each
+parameter has \code{lower}, \code{upper}, \code{unit} and an optional
+\code{distribution}: \code{list(kind = "uniform")} (default),
+\code{"log_uniform"}, \code{"normal"} with \code{mean} and \code{sd}, or
+\code{"lognormal"} with \code{median} and \code{sd_log}, limited to the bounds.
+In \code{sample_posterior} the distribution is the prior.}
+\item{base_samples, second_order, bootstrap, max_failure_fraction}{Sobol
+design: base samples (each costs \code{d + 2} simulations, or \code{2d + 2}
+with second-order indices), bootstrap replicates for intervals and the
+largest fraction of base samples allowed to fail.}
+\item{constraints, count, max_candidates, calibration}{Plausibility ranges
+(\code{readout}, \code{lower}, \code{upper}), the number of plausible patients
+wanted, the candidate limit and optional moment targets
+\code{list(targets = list(list(readout, mean, sd, scale)))}.}
+\item{experiments}{Instead of \code{run} and \code{observations}, a list of
+experiments with \code{label}, \code{run} and \code{observations} that share
+the parameters.}
+\item{chains, warmup, samples, thin, initialization, max_initialization_attempts}{MCMC
+controls: chains start from prior draws or from \code{initial} values.}
+\item{posterior_predictive}{Whether to report prediction percentiles at every
+observation.}
 }
 \value{A parsed result list. Inspect \code{status} before interpreting
 estimates; a returned result does not imply convergence.}
@@ -104,7 +146,9 @@ estimates; a returned result does not imply convergence.}
 \code{individual_fit_data_requests} prepares from data frames. The SAEM objective is a complete-data surrogate,
 not a marginal likelihood. Predictive-check intervals describe Monte Carlo
 variation of replicate quantiles, not parameter uncertainty. Checkpoints and
-progress callbacks are available from Python only.}
+progress callbacks are available from Python only. \code{sample_posterior}
+uses adaptive random-walk Metropolis; check \code{status}, R-hat and effective
+sample sizes before using its summaries.}
 \examples{
 source <- paste(
   "model synthetic_decay",

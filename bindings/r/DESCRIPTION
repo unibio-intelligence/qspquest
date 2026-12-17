@@ -1,7 +1,7 @@
 Package: qspquest
 Type: Package
 Title: Pharmacology Model Simulation and Bounded Estimation
-Version: 0.1.2
+Version: 0.2.0
 Authors@R: c(person("Vivek", "Kohar", role = c("aut", "cre"),
     email = "vivek.kohar@unibiointelligence.com"),
     person("UniBio Intelligence", role = c("cph", "fnd")))

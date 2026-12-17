@@ -221,6 +221,30 @@ CompiledModel.event_sensitivities(self, run, parameters, **options)
 
 See the versioned native request contract.
 
+### CompiledModel.global_sensitivity
+
+```python
+CompiledModel.global_sensitivity(self, run, parameters, readouts, **options)
+```
+
+See the versioned native request contract.
+
+### CompiledModel.virtual_population
+
+```python
+CompiledModel.virtual_population(self, run, parameters, readouts, **options)
+```
+
+See the versioned native request contract.
+
+### CompiledModel.sample_posterior
+
+```python
+CompiledModel.sample_posterior(self, parameters, error, **options)
+```
+
+See the versioned native request contract.
+
 ### adjoint
 
 ```python
@@ -663,6 +687,54 @@ Every replicate has a distinct recorded seed, source-subject map, status,
 boundary flags and failure message. Percentile intervals require the stated
 success fraction. No coverage calibration is implied by finite intervals.
 
+## sampling
+
+Global sensitivity, virtual populations and Bayesian posterior sampling.
+
+### global_sensitivity
+
+```python
+global_sensitivity(model, run, parameters, readouts, *, base_samples=512, second_order=False, bootstrap=200, confidence=0.95, seed=1009, max_failure_fraction=0.0, max_simulations=100000, control=None, workers=1)
+```
+
+Sobol first, total and optional second-order indices, with PRCC.
+
+``parameters`` maps names to ``{lower, upper, unit, distribution}``; the
+distribution defaults to uniform. ``readouts`` lists output values at a
+row or exposure metrics. The analysis needs ``base_samples * (d + 2)``
+simulations, or ``base_samples * (2d + 2)`` with second-order indices.
+
+### virtual_population
+
+```python
+virtual_population(model, run, parameters, readouts, *, constraints=None, count=100, max_candidates=None, calibration=None, seed=1009, max_simulations=100000, control=None, workers=1)
+```
+
+Plausible virtual patients, optionally calibrated to target moments.
+
+Candidates are drawn from the parameter distributions and kept when every
+readout lies within its constraint. ``calibration`` is
+``{"targets": [{readout, mean, sd, scale}]}``; it adds maximum-entropy
+weights and, when calibration is attained, an unweighted resample in
+``parameter_draws`` (otherwise the uncalibrated plausible patients; see
+``calibration["parameter_draws"]``).
+
+### sample_posterior
+
+```python
+sample_posterior(model, parameters, error, *, run=None, observations=None, experiments=None, chains=4, warmup=1000, samples=1000, thin=1, initialization='prior', percentiles=(0.025, 0.5, 0.975), posterior_predictive=True, seed=1009, max_initialization_attempts=20, max_simulations=200000, control=None, workers=1)
+```
+
+Bayesian posterior draws by adaptive Metropolis with convergence checks.
+
+Give ``run`` and ``observations``, or ``experiments`` as a list of
+``{label, run, observations}``. Each parameter's distribution is its
+prior on ``[lower, upper]``. ``error`` is one residual-error model, or a
+list of ``{output, ...}`` models; fitted SDs get log-uniform priors on
+their bounds. Check ``status`` and ``diagnostics`` before using summaries;
+one chain never passes, and ``parameter_draws`` is empty unless the
+diagnostics pass.
+
 ## exposure
 
 Sampled-trajectory exposure summaries and paired population comparisons.
@@ -687,8 +759,10 @@ compare_regimens(model, regimens, parameters, omega, output, *, random_effects=N
 
 Use the same virtual subjects for every regimen and return paired metrics.
 
-``parameter_draws`` can propagate bootstrap parameter uncertainty separately
-from IIV. Concentration curves exclude measurement error. Endpoint means a
+``parameter_draws`` can propagate parameter uncertainty (bootstrap, posterior
+or virtual-population draws) separately from IIV. ``omega`` may be ``None``
+when ``parameter_draws`` are given: each virtual subject then takes one draw
+and has no random effect. Concentration curves exclude measurement error. Endpoint means a
 trough only when the request samples the appropriate pre-dose boundary.
 The first regimen is the reference for paired differences.
 

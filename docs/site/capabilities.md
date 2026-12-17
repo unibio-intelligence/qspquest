@@ -9,6 +9,7 @@ qualification.
 | Workflow | Rust | Python | R | CLI | Direct WASM | Browser Worker | Sandbox ABI | MCP |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Analysis SAEM with 1–8 effects | Declared | Declared | Declared | Declared | Declared | — | Requires `sandbox-abi` | Requires `analysis` |
+| Bayesian posterior sampling (adaptive Metropolis) | Declared | Declared | Declared | Declared | Declared | — | Requires `sandbox-abi` | Requires `analysis` |
 | Bounded experiment archive export | — | Requires `interchange` | — | — | — | — | — | — |
 | Bounded experiment archive import | — | Requires `interchange` | — | — | — | — | — | — |
 | Bounded periodic-state iteration | Declared | Declared | — | Declared | Declared | — | — | — |
@@ -68,6 +69,8 @@ qualification.
 | Submit offline local job | — | — | — | — | — | — | — | Declared |
 | Summarize supplied sampled profile | — | — | — | — | — | — | — | Declared |
 | Validate model | — | — | — | — | — | — | Requires `sandbox-abi` | Declared |
+| Variance-based global sensitivity (Sobol) and PRCC | Declared | Declared | Declared | Declared | Declared | — | Requires `sandbox-abi` | Requires `analysis` |
+| Virtual population generation and calibration | Declared | Declared | Declared | Declared | Declared | — | Requires `sandbox-abi` | Requires `analysis` |
 | VPC and prediction-corrected VPC | Declared | Declared | Declared | Declared | Declared | — | Requires `sandbox-abi` | Requires `analysis` |
 | Wait for governed job | — | — | — | — | — | — | — | Requires `managed` |
 

@@ -333,38 +333,38 @@
       "qspquest://schema/gaussian-objective-plan"
     ],
     [
-      21772,
-      21802,
+      23197,
+      23227,
       "schema/fit-request.schema.json",
       "qspquest://schema/fit"
     ],
     [
-      21829,
-      21856,
+      23254,
+      23281,
       "schema/fit-plan.schema.json",
       "qspquest://schema/fit-plan"
     ],
     [
-      28799,
-      28833,
+      30224,
+      30258,
       "schema/scalar-fit-plan.schema.json",
       "qspquest://schema/scalar-fit-plan"
     ],
     [
-      33343,
-      33375,
+      34768,
+      34800,
       "schema/periodic-plan.schema.json",
       "qspquest://schema/periodic-plan"
     ],
     [
-      34850,
-      34884,
+      36275,
+      36309,
       "schema/adjoint-request.schema.json",
       "qspquest://schema/adjoint-request"
     ],
     [
-      35299,
-      35332,
+      36724,
+      36757,
       "schema/adjoint-result.schema.json",
       "qspquest://schema/adjoint-result"
     ]

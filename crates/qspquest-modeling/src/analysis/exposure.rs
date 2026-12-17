@@ -7,6 +7,61 @@ use crate::document::CompiledDocument;
 use serde_json::{json, Map, Value};
 use std::sync::Arc;
 
+/// Largest number of `parameter_draws` a regimen comparison accepts.
+pub(super) const MAX_PARAMETER_DRAWS: usize = 1000;
+
+/// Thin `rows` of natural parameter values to at most `MAX_PARAMETER_DRAWS`
+/// `parameter_draws` mappings that `compare_regimens` accepts: model
+/// parameters only and positive values, evenly thinned. Coordinates set
+/// through a run-request path (doses, event times, initial states) cannot be
+/// carried; a warning names them, and with no model parameters there are no
+/// draws. A warning also flags draws that cannot be used.
+pub(super) fn regimen_parameter_draws(
+    specs: &[Spec],
+    rows: &[&[f64]],
+    warnings: &mut Vec<String>,
+) -> Vec<Value> {
+    let stride = rows.len().div_ceil(MAX_PARAMETER_DRAWS).max(1);
+    let model: Vec<usize> = (0..specs.len())
+        .filter(|&i| specs[i].path.is_none())
+        .collect();
+    let omitted: Vec<&str> = specs
+        .iter()
+        .filter(|s| s.path.is_some())
+        .map(|s| s.name.as_str())
+        .collect();
+    if !omitted.is_empty() {
+        warnings.push(format!(
+            "parameter_draws omit {} (set through the run request), so compare_regimens holds them at the regimen's values and propagates only part of the sampled uncertainty{}",
+            omitted.join(", "),
+            if model.is_empty() { "; with no model parameters there are no draws" } else { "" }
+        ));
+    }
+    if model.is_empty() {
+        return Vec::new();
+    }
+    let draws: Vec<&[f64]> = rows.iter().step_by(stride).copied().collect();
+    if draws.iter().any(|row| model.iter().any(|&i| row[i] <= 0.0)) {
+        warnings.push(
+            "some parameter_draws have non-positive values, which compare_regimens refuses"
+                .to_string(),
+        );
+    }
+    draws
+        .iter()
+        .map(|row| {
+            let mut map = Map::new();
+            for &i in &model {
+                map.insert(
+                    specs[i].name.clone(),
+                    json!({"value": row[i], "unit": specs[i].unit}),
+                );
+            }
+            Value::Object(map)
+        })
+        .collect()
+}
+
 /// Exposure metrics of one sampled output.
 #[derive(Clone, Debug)]
 pub struct Exposure {
@@ -47,6 +102,27 @@ pub fn sampled_auc(t: &[f64], y: &[f64]) -> f64 {
     area
 }
 
+/// Check that result rows can be integrated: at least two finite,
+/// nondecreasing times spanning a positive duration, with duplicate times
+/// ordered pre then post. Admission applies it to the planned rows.
+pub(super) fn exposure_grid<S: AsRef<str>>(t: &[f64], sides: &[S]) -> Result<()> {
+    let n = t.len();
+    if n < 2
+        || sides.len() != n
+        || t.iter().any(|v| !v.is_finite())
+        || t.windows(2).any(|w| w[1] < w[0])
+        || !(t[n - 1] > t[0])
+    {
+        return fail("exposure requires a finite ordered trajectory with nonzero duration");
+    }
+    for i in 0..n - 1 {
+        if t[i + 1] == t[i] && (sides[i].as_ref(), sides[i + 1].as_ref()) != ("pre", "post") {
+            return fail("duplicate exposure times must be ordered pre then post");
+        }
+    }
+    Ok(())
+}
+
 /// Integrate the sampled piecewise-linear trajectory without extrapolation.
 /// Duplicate times must be ordered pre then post so no trapezoid spans a
 /// dose jump. The result is conditional on the observation grid; it is not
@@ -62,21 +138,10 @@ pub fn exposure_summary(
     let t = &result.times;
     let sides = &result.sides;
     let n = t.len();
-    if n < 2
-        || y.len() != n
-        || sides.len() != n
-        || t.iter().any(|v| !v.is_finite())
-        || y.iter().any(|v| !v.is_finite())
-        || t.windows(2).any(|w| w[1] < w[0])
-        || !(t[n - 1] > t[0])
-    {
+    if y.len() != n || y.iter().any(|v| !v.is_finite()) {
         return fail("exposure requires a finite ordered trajectory with nonzero duration");
     }
-    for i in 0..n - 1 {
-        if t[i + 1] - t[i] == 0.0 && (sides[i].as_str(), sides[i + 1].as_str()) != ("pre", "post") {
-            return fail("duplicate exposure times must be ordered pre then post");
-        }
-    }
+    exposure_grid(t, &result.sides)?;
     let area = sampled_auc(t, y);
     let mut peak = 0;
     for i in 1..n {
@@ -163,8 +228,10 @@ pub fn fixed_specs(parameters: &[(String, f64, String)]) -> Result<Vec<Spec>> {
             json!({
                 "name": name,
                 "initial": value,
-                "lower": (value * 0.001).max(1e-15),
-                "upper": value * 1000.0,
+                // Valid bounds for any finite positive value, subnormal or
+                // near the largest finite number.
+                "lower": (value * 0.001).max(f64::MIN_POSITIVE).min(*value),
+                "upper": (value * 1000.0).min(f64::MAX),
                 "unit": unit,
             })
         })
@@ -309,6 +376,91 @@ fn summarize(
     Ok(records)
 }
 
+/// Parse `parameter_draws` against the comparison's named parameters: 1..1000
+/// mappings giving every parameter a positive value in its declared unit.
+/// Planning and execution both admit draws here.
+pub(super) fn comparison_draws(
+    value: Option<&Value>,
+    parameters: &[(String, f64, String)],
+) -> Result<Option<Vec<Vec<f64>>>> {
+    Ok(match value {
+        None => None,
+        Some(Value::Array(items)) if (1..=MAX_PARAMETER_DRAWS).contains(&items.len()) => {
+            let mut rows = Vec::new();
+            for draw in items {
+                let Some(map) = draw.as_object() else {
+                    return fail("parameter draws must match selected parameter names and units");
+                };
+                if map.len() != parameters.len() {
+                    return fail("parameter draws must match selected parameter names and units");
+                }
+                let mut row = Vec::new();
+                for (name, _, unit) in parameters {
+                    let q = map.get(name);
+                    if q.and_then(|q| q.get("unit")).and_then(Value::as_str) != Some(unit.as_str())
+                    {
+                        return fail(
+                            "parameter draws must match selected parameter names and units",
+                        );
+                    }
+                    let v = finite(q.and_then(|q| q.get("value")), name)?;
+                    if v <= 0.0 {
+                        return fail(
+                            "parameter draws must match selected parameter names and units",
+                        );
+                    }
+                    row.push(v);
+                }
+                rows.push(row);
+            }
+            Some(rows)
+        }
+        Some(_) => {
+            return fail(format!(
+                "parameter_draws must contain 1..{MAX_PARAMETER_DRAWS} quantity mappings"
+            ))
+        }
+    })
+}
+
+/// Specifications of a comparison's parameters. Without `omega`, subjects
+/// take only drawn values, so the nominal values merely name the parameters
+/// and units and the first draw stands in for them.
+pub(super) fn comparison_specs(
+    parameters: &[(String, f64, String)],
+    draws: Option<&Vec<Vec<f64>>>,
+    omega: Option<&Value>,
+) -> Result<Vec<Spec>> {
+    match (draws, omega) {
+        (Some(rows), None) => {
+            let drawn: Vec<(String, f64, String)> = parameters
+                .iter()
+                .zip(&rows[0])
+                .map(|((name, _, unit), value)| (name.clone(), *value, unit.clone()))
+                .collect();
+            fixed_specs(&drawn)
+        }
+        _ => fixed_specs(parameters),
+    }
+}
+
+/// Random effects of a stochastic comparison. With `parameter_draws`, `omega`
+/// is optional: without it the subjects vary only by their draws, and
+/// `random_effects` has nothing to select.
+pub(super) fn comparison_effects(
+    specs: &[Spec],
+    selected: Option<&Value>,
+    omega: Option<&Value>,
+    draws: bool,
+) -> Result<(Vec<usize>, linalg::Matrix)> {
+    match omega {
+        Some(omega) => random_effects(specs, selected, omega, "comparison"),
+        None if !draws => fail("omega is required unless parameter_draws are given"),
+        None if selected.is_some() => fail("random_effects requires omega"),
+        None => Ok((Vec::new(), Vec::new())),
+    }
+}
+
 /// Whether a comparison request asks for virtual subjects with variability.
 pub fn comparison_is_stochastic(arguments: &Value) -> bool {
     ["omega", "random_effects", "parameter_draws"]
@@ -320,7 +472,9 @@ pub fn comparison_is_stochastic(arguments: &Value) -> bool {
 ///
 /// With `omega`, virtual subjects receive lognormal inter-individual
 /// variability; each draws from its own substream, so the draws of one
-/// subject do not depend on the subject count or worker count. Without
+/// subject do not depend on the subject count or worker count. With
+/// `parameter_draws` and no `omega`, each subject takes one draw and has no
+/// random effect. Without
 /// `omega`, `random_effects` or `parameter_draws` the comparison is
 /// deterministic: one subject at the typical values (or the runs' own values
 /// when `parameters` is omitted), no random draws, and `variability: none`.
@@ -331,11 +485,11 @@ pub fn compare_regimens(model: &Arc<CompiledDocument>, arguments: &Value) -> Res
         args.int("subjects", 100, 1, 2000)? as usize
     } else {
         if args.get("subjects").is_some_and(|v| v.as_u64() != Some(1)) {
-            return fail("a comparison without omega has one deterministic subject; supply omega for virtual subjects");
+            return fail("a comparison without omega or parameter_draws has one deterministic subject; supply either for virtual subjects");
         }
         if args.get("seed").is_some() {
             return fail(
-                "a deterministic comparison draws no random numbers; seed applies only with omega",
+                "a deterministic comparison draws no random numbers; seed applies only with omega or parameter_draws",
             );
         }
         1
@@ -361,17 +515,18 @@ pub fn compare_regimens(model: &Arc<CompiledDocument>, arguments: &Value) -> Res
             "parameters",
         )?,
     };
+    let draws = comparison_draws(args.get("parameter_draws"), &parameters)?;
     let specs = if parameters.is_empty() {
         Vec::new()
     } else {
-        fixed_specs(&parameters)?
+        comparison_specs(&parameters, draws.as_ref(), args.get("omega"))?
     };
     let (effects, chol) = if stochastic {
-        random_effects(
+        comparison_effects(
             &specs,
             args.get("random_effects"),
-            args.required("omega")?,
-            "comparison",
+            args.get("omega"),
+            args.get("parameter_draws").is_some(),
         )?
     } else {
         (Vec::new(), Vec::new())
@@ -386,40 +541,6 @@ pub fn compare_regimens(model: &Arc<CompiledDocument>, arguments: &Value) -> Res
     let threshold = match args.get("threshold") {
         None => None,
         v => Some(finite(v, "threshold")?),
-    };
-    let draws: Option<Vec<Vec<f64>>> = match args.get("parameter_draws") {
-        None => None,
-        Some(Value::Array(items)) if (1..=1000).contains(&items.len()) => {
-            let mut rows = Vec::new();
-            for draw in items {
-                let Some(map) = draw.as_object() else {
-                    return fail("parameter draws must match selected parameter names and units");
-                };
-                if map.len() != parameters.len() {
-                    return fail("parameter draws must match selected parameter names and units");
-                }
-                let mut row = Vec::new();
-                for (name, _, unit) in &parameters {
-                    let q = map.get(name);
-                    if q.and_then(|q| q.get("unit")).and_then(Value::as_str) != Some(unit.as_str())
-                    {
-                        return fail(
-                            "parameter draws must match selected parameter names and units",
-                        );
-                    }
-                    let v = finite(q.and_then(|q| q.get("value")), name)?;
-                    if v <= 0.0 {
-                        return fail(
-                            "parameter draws must match selected parameter names and units",
-                        );
-                    }
-                    row.push(v);
-                }
-                rows.push(row);
-            }
-            Some(rows)
-        }
-        Some(_) => return fail("parameter_draws must contain 1..1000 quantity mappings"),
     };
     let budget = Budget::new(args.int("max_simulations", 50000, 1, 1_000_000)?, None)?;
     let mut virtual_subjects = Vec::with_capacity(subjects);
@@ -478,6 +599,7 @@ pub fn compare_regimens(model: &Arc<CompiledDocument>, arguments: &Value) -> Res
         "regimens": records,
         "variability": match (stochastic, draws.is_some()) {
             (false, _) => "none",
+            (true, true) if effects.is_empty() => "parameter_draws_only",
             (true, true) => "iiv_and_parameter_draws",
             (true, false) => "iiv_only",
         },

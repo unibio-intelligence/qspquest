@@ -71,21 +71,25 @@ fn ranges(value: &Value, path: &str) -> Result<(), Failure> {
 /// Native analyses that operate on an existing result record.
 pub(crate) const RECORD_OPERATIONS: [&str; 2] = ["exposure_summary", "fit_diagnostics"];
 /// Native analyses that estimate parameters; library models need a qualified fitting contract.
-pub(crate) const ESTIMATION_OPERATIONS: [&str; 4] = [
+pub(crate) const ESTIMATION_OPERATIONS: [&str; 5] = [
     "fit_data",
     "fit_population",
     "profile_likelihood",
     "bootstrap_population",
+    "sample_posterior",
 ];
 /// Operations the analyze tool runs. The paired population regimen comparison
 /// is the population block of compare_regimens, so one name means one tool.
-pub(crate) const ANALYZE_OPERATIONS: [&str; 8] = [
+pub(crate) const ANALYZE_OPERATIONS: [&str; 11] = [
     "fit_data",
     "fit_population",
     "visual_predictive_check",
     "profile_likelihood",
     "bootstrap_population",
     "event_sensitivities",
+    "global_sensitivity",
+    "virtual_population",
+    "sample_posterior",
     "exposure_summary",
     "fit_diagnostics",
 ];

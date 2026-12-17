@@ -9,16 +9,22 @@ pub(crate) mod common;
 mod control;
 mod derivatives;
 mod diagnostics;
+mod distributions;
 mod estimation;
 mod exposure;
 pub(crate) mod linalg;
+mod mcmc;
 mod optimize;
 mod planning;
 mod population;
+mod readouts;
 pub(crate) mod rng;
 pub(crate) mod saem;
+mod sobol;
 mod stats;
 mod uncertainty;
+mod virtual_population;
+mod vp_calibration;
 mod work;
 
 pub use common::AnalysisError;
@@ -34,7 +40,7 @@ use std::sync::Arc;
 pub const ANALYSIS_VERSION: &str = "qspquest.analysis/0.2";
 
 /// Operations that need a compiled model.
-pub const MODEL_OPERATIONS: [&str; 7] = [
+pub const MODEL_OPERATIONS: [&str; 10] = [
     "fit_data",
     "fit_population",
     "visual_predictive_check",
@@ -42,6 +48,9 @@ pub const MODEL_OPERATIONS: [&str; 7] = [
     "bootstrap_population",
     "compare_regimens",
     "event_sensitivities",
+    "global_sensitivity",
+    "sample_posterior",
+    "virtual_population",
 ];
 
 /// Operations on an existing result record; no model is required.
@@ -86,6 +95,9 @@ pub fn execute(
         "profile_likelihood" => uncertainty::profile_likelihood(model, arguments),
         "bootstrap_population" => uncertainty::bootstrap_population(model, arguments, control),
         "compare_regimens" => exposure::compare_regimens(model, arguments),
+        "global_sensitivity" => sobol::global_sensitivity(model, arguments, control),
+        "sample_posterior" => mcmc::sample_posterior(model, arguments, control),
+        "virtual_population" => virtual_population::virtual_population(model, arguments, control),
         _ => derivatives::event_sensitivities(model, arguments),
     }
 }

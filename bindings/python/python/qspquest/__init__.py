@@ -25,6 +25,9 @@ __all__ = [
     "exposure_summary",
     "compare_regimens",
     "event_sensitivities",
+    "global_sensitivity",
+    "virtual_population",
+    "sample_posterior",
     "write_analysis_report",
 ]
 
@@ -184,6 +187,19 @@ class CompiledModel:
     def event_sensitivities(self, run, parameters, **options):
         return AnalysisResult(event_sensitivities(self, run, parameters, **options))
 
+    def global_sensitivity(self, run, parameters, readouts, **options):
+        return AnalysisResult(
+            global_sensitivity(self, run, parameters, readouts, **options)
+        )
+
+    def virtual_population(self, run, parameters, readouts, **options):
+        return AnalysisResult(
+            virtual_population(self, run, parameters, readouts, **options)
+        )
+
+    def sample_posterior(self, parameters, error, **options):
+        return AnalysisResult(sample_posterior(self, parameters, error, **options))
+
 
 def adjoint(source, request):
     """Differentiate a sampled scalar objective with the native adjoint solver."""
@@ -339,6 +355,7 @@ from .exposure import exposure_summary, compare_regimens
 from .nca import noncompartmental_analysis
 __all__ += ["noncompartmental_analysis"]
 from .derivatives import event_sensitivities
+from .sampling import global_sensitivity, virtual_population, sample_posterior
 from .report import write_analysis_report
 from .tables import read_table, to_frame
 

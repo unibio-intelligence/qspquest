@@ -40,6 +40,10 @@ python -m pytest bindings/python/tests
 python scripts/build_docs.py
 ```
 
+`cargo test` skips the long-running SAEM population fits. Run them with
+`cargo test --workspace --locked -- --include-ignored` before a release or
+after changing population estimation.
+
 Add focused tests for changed behavior. Scientific changes need an independent
 reference, explicit units and event sides, predeclared numerical tolerances, and
 visible negative or unsupported cases. Label generated observations as

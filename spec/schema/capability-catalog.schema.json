@@ -91,6 +91,7 @@
               "get_model",
               "get_patient_parameters",
               "get_scenario_request",
+              "global_sensitivity",
               "import_omex",
               "import_sbml",
               "inspect_model",
@@ -111,6 +112,7 @@
               "profile_likelihood",
               "progress_cancel_checkpoint",
               "resume_local_job",
+              "sample_posterior",
               "scan_parameters",
               "search_models",
               "sensitivities",
@@ -124,6 +126,7 @@
               "submit_simulation",
               "summarize_profile",
               "validate_model",
+              "virtual_population",
               "visual_predictive_check",
               "wait_for_job"
             ]
@@ -161,6 +164,7 @@
             "items": {
               "type": "string",
               "enum": [
+                "adaptive_metropolis",
                 "compass_pattern_search",
                 "focei",
                 "gamma_poisson",

@@ -5,7 +5,7 @@ observations using QSPQuest's R package. The native engine runs locally;
 these examples require no Ubi account, Julia runtime, or simulation service.
 All parameter values and data in this guide are synthetic.
 
-This guide uses the 0.1.2 R API. The 0.1.2 source archives include the
+This guide uses the 0.2.0 R API. The 0.2.0 source archives include the
 `dose-simulation-and-fitting` vignette. Run `browseVignettes("qspquest")`
 to open the bolus simulation, CSV-based fit, and observed-versus-predicted
 plot tutorial from the installed package. Check
@@ -33,7 +33,7 @@ outputs. Use the version of this guide that matches the installed source version
 ## Install and verify
 
 Installation requires R, a compatible C compiler, Rust 1.89 or newer and Cargo on `PATH`,
-and the standalone R archive `qspquest_0.1.2.tar.gz`. The archive contains its
+and the standalone R archive `qspquest_0.2.0.tar.gz`. The archive contains its
 Rust workspace; no separate QSPQuest source checkout is required.
 Install `jsonlite` 2.0.0 or newer to preserve numeric request precision.
 
@@ -41,7 +41,7 @@ In R or RStudio, from the directory containing the archive:
 
 ```r
 install.packages("jsonlite", repos = "https://cloud.r-project.org")
-install.packages("qspquest_0.1.2.tar.gz", repos = NULL, type = "source")
+install.packages("qspquest_0.2.0.tar.gz", repos = NULL, type = "source")
 ```
 
 Then verify the installation:
@@ -52,7 +52,7 @@ library(jsonlite)
 packageVersion("qspquest")
 ```
 
-Expected version: `0.1.2`. Cargo downloads locked dependencies on first
+Expected version: `0.2.0`. Cargo downloads locked dependencies on first
 installation, so network access is required unless they are already cached.
 The Linux/macOS archive prepared with `scripts/prepare-r-source.py --cran`
 instead bundles those dependency sources and compiles offline with two jobs.
@@ -675,8 +675,9 @@ sampled times, not an extrapolated AUC.
 
 `fit_data` is the same analysis as the Python `fit_data`.
 `fit_individual_data` instead fits the native requests that
-`individual_fit_data_requests` prepares from data frames. `visual_predictive_check`, `bootstrap_population` and
-`compare_regimens` accept `seed` and `workers`; each replicate or virtual
+`individual_fit_data_requests` prepares from data frames. `visual_predictive_check`, `bootstrap_population`,
+`compare_regimens`, `global_sensitivity`, `virtual_population` and
+`sample_posterior` accept `seed` and `workers`; each replicate or virtual
 subject draws from its own random substream, so the worker count does not
 change results. `fit_population` returns a complete-data surrogate objective,
 not a marginal likelihood. Checkpoints and progress callbacks are available

@@ -135,6 +135,7 @@ jobs:
         if: always()
         with:
           name: mcp-container-amd64
+          retention-days: 7
           path: |
             mcp-container.json
             mcp-starter-http.json

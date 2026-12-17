@@ -393,3 +393,17 @@ def test_checkpoint_read_errors_are_explained(tmp_path):
             control.start("vpc", {})
         assert exception.value.code == "checkpoint"
         assert "checkpoint" in exception.value.explain()["message"].lower()
+
+
+def test_oversized_checkpoint_keeps_the_previous_file(tmp_path, monkeypatch):
+    import qspquest.control as control_module
+
+    path = tmp_path / "state.json"
+    control = qq.AnalysisControl(checkpoint=path)
+    control._save({"context": {}, "state": {"units": [1]}})
+    before = path.read_bytes()
+    monkeypatch.setattr(control_module, "MAX_CHECKPOINT_BYTES", len(before))
+    with pytest.raises(qq.QSPQuestError) as exception:
+        control._save({"context": {}, "state": {"units": [1, 2, 3]}})
+    assert exception.value.code == "checkpoint"
+    assert path.read_bytes() == before

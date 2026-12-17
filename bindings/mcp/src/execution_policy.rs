@@ -323,7 +323,16 @@ fn analysis_runs(operation: &str, arguments: &Value) -> Vec<String> {
             .unwrap_or_default()
     };
     match operation {
-        "fit_data" | "profile_likelihood" | "event_sensitivities" => vec!["/arguments/run".into()],
+        "fit_data"
+        | "profile_likelihood"
+        | "event_sensitivities"
+        | "global_sensitivity"
+        | "virtual_population" => vec!["/arguments/run".into()],
+        // Native admission treats null as absent; so must run discovery.
+        "sample_posterior" if arguments.get("experiments").is_some_and(|v| !v.is_null()) => {
+            indexed("experiments")
+        }
+        "sample_posterior" => vec!["/arguments/run".into()],
         "fit_population" | "visual_predictive_check" | "bootstrap_population" => {
             indexed("subjects")
         }
@@ -447,6 +456,23 @@ mod tests {
         let once = request.clone();
         admit(&mut request, Profile::Hosted).unwrap();
         assert_eq!(request, once);
+    }
+
+    #[test]
+    fn posterior_run_discovery_treats_null_experiments_as_absent() {
+        let single = json!({"run": {}, "experiments": null});
+        assert_eq!(
+            analysis_runs("sample_posterior", &single),
+            vec!["/arguments/run".to_string()]
+        );
+        let many = json!({"experiments": [{"run": {}}, {"run": {}}]});
+        assert_eq!(
+            analysis_runs("sample_posterior", &many),
+            vec![
+                "/arguments/experiments/0/run".to_string(),
+                "/arguments/experiments/1/run".to_string()
+            ]
+        );
     }
 
     #[test]

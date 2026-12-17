@@ -1,7 +1,7 @@
 use qspquest_core::{
     identity::{canonical_bytes, canonical_hash},
     model::Quantity,
-    run::RunRequest,
+    run::{ExecutionIdentity, RunRequest},
 };
 use qspquest_modeling::{document::CompiledDocument, language, ErrorCode};
 use serde_json::json;
@@ -40,6 +40,20 @@ fn result_identity_tracks_model_bindings_and_run_but_not_correlation_id() {
     assert_eq!(first.identity.compiler_source_sha256.len(), 71);
     assert_eq!(first.identity.backend, "diffsol");
     assert!(first.identity.backend_version.starts_with("0.18.0+git:"));
+    // Records the effective build options; records written before the field
+    // existed still parse, and new records always carry it.
+    assert_eq!(
+        first.identity.build_options_sha256,
+        env!("QSPQUEST_BUILD_OPTIONS_SHA256")
+    );
+    let mut legacy = serde_json::to_value(&first.identity).unwrap();
+    legacy
+        .as_object_mut()
+        .unwrap()
+        .remove("build_options_sha256");
+    let legacy: ExecutionIdentity = serde_json::from_value(legacy).unwrap();
+    assert!(legacy.build_options_sha256.is_empty());
+    assert_ne!(legacy, first.identity);
     let same =
         CompiledDocument::from_json(&serde_json::to_string(&parsed.document).unwrap()).unwrap();
     assert_eq!(same.model_content_hash(), c.model_content_hash());

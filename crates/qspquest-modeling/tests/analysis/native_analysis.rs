@@ -178,6 +178,97 @@ fn lag_derivative_matches_the_analytic_time_derivative() {
 }
 
 #[test]
+fn analyses_refuse_a_sampled_dose_time_that_moves_result_rows() {
+    // Without explicit observation times, the result rows include the dose's
+    // pre and post rows, so a sampled dose time shifts later rows. Matching
+    // observations by row index would then score them at the wrong times.
+    let mut moving = run(&TIMES);
+    moving["regimen"]
+        .as_object_mut()
+        .unwrap()
+        .remove("observations");
+    moving["regimen"]["samples"] =
+        json!([{"value": 1.0, "unit": "h"}, {"value": 2.0, "unit": "h"}]);
+    moving["regimen"]["end"] = json!({"value": 2.0, "unit": "h"});
+    moving["regimen"]["administrations"][0]["time"] = json!({"value": 0.5, "unit": "h"});
+    let request = json!({
+        "run": moving.clone(),
+        "observations": (0..4).map(|r| json!({"row": r, "output": "cp", "value": {"value": 1.0, "unit": "mg/L"}})).collect::<Vec<_>>(),
+        "parameters": [{"name": "dose_time", "lower": 0.1, "upper": 1.9, "unit": "h",
+                        "path": ["regimen", "administrations", 0, "time"],
+                        "distribution": {"kind": "uniform"}}],
+        "error": {"additive": 0.5},
+        "chains": 1, "warmup": 100, "samples": 100, "seed": 1, "posterior_predictive": false,
+    });
+    let error = call("sample_posterior", request).unwrap_err();
+    assert_eq!(error.code, "unsupported", "{}", error.message);
+    assert!(
+        error.message.contains("moves observation row"),
+        "{}",
+        error.message
+    );
+    // Sampled readouts index rows the same way (shared by global sensitivity).
+    let error = call(
+        "virtual_population",
+        json!({
+            "run": moving,
+            "parameters": [{"name": "dose_time", "lower": 0.1, "upper": 1.9, "unit": "h",
+                            "path": ["regimen", "administrations", 0, "time"]}],
+            "readouts": [{"output": "cp", "row": 3}],
+            "count": 10, "max_candidates": 40, "seed": 1,
+        }),
+    )
+    .unwrap_err();
+    assert_eq!(error.code, "unsupported", "{}", error.message);
+    assert!(
+        error.message.contains("moves result row"),
+        "{}",
+        error.message
+    );
+}
+
+#[test]
+fn virtual_population_names_sampled_doses_its_regimen_draws_cannot_carry() {
+    // The dose amount is set through the run request, so parameter_draws
+    // cannot carry it: the export warns and, with no model parameter, is empty.
+    let dose = |extra: Value| {
+        let mut parameters = vec![
+            json!({"name": "dose", "lower": 100.0, "upper": 500.0, "unit": "mg",
+                     "path": ["regimen", "administrations", 0, "amount"]}),
+        ];
+        parameters.extend(extra.as_array().cloned().unwrap_or_default());
+        json!({
+            "run": run(&TIMES),
+            "parameters": parameters,
+            "readouts": [{"output": "cp", "metric": "cmax", "name": "cmax"}],
+            "constraints": [{"readout": "cmax", "lower": 0.0}],
+            "count": 10, "max_candidates": 10, "seed": 4,
+        })
+    };
+    let only = call("virtual_population", dose(Value::Null)).unwrap();
+    assert_eq!(only["parameter_draws"], json!([]));
+    let warned = |result: &Value| {
+        result["warnings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|w| w.as_str().unwrap().contains("parameter_draws omit dose"))
+    };
+    assert!(warned(&only), "{}", only["warnings"]);
+    let mixed = call(
+        "virtual_population",
+        dose(json!([{"name": "cl", "lower": 0.5, "upper": 1.0, "unit": "L/h"}])),
+    )
+    .unwrap();
+    assert!(warned(&mixed), "{}", mixed["warnings"]);
+    let draw = &mixed["parameter_draws"][0];
+    assert!(
+        draw.get("cl").is_some() && draw.get("dose").is_none(),
+        "{draw}"
+    );
+}
+
+#[test]
 fn exposure_summary_integrates_the_sampled_trajectory() {
     let result = json!({
         "times": [0.0, 1.0, 1.0, 2.0],

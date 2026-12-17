@@ -17,6 +17,29 @@ use std::sync::Arc;
 /// Version of the plan record.
 pub const PLAN_SCHEMA: &str = "qspquest.analysis-plan/v0.2";
 
+/// Admission summary of an operation that owns its own request checks.
+pub(super) struct OperationPlan {
+    pub stochastic: bool,
+    pub max_simulations: u64,
+    pub required: Option<u64>,
+    pub controls: Value,
+    pub parameters: Vec<Value>,
+    pub readouts: Vec<Value>,
+    pub runs: Vec<Value>,
+}
+
+/// Operations whose module admits the full request, for plans and execution.
+fn self_admitting(
+    operation: &str,
+) -> Option<fn(&Arc<CompiledDocument>, &Value) -> Result<OperationPlan>> {
+    Some(match operation {
+        super::sobol::OPERATION => super::sobol::plan,
+        super::mcmc::OPERATION => super::mcmc::plan,
+        super::virtual_population::OPERATION => super::virtual_population::plan,
+        _ => return None,
+    })
+}
+
 /// Integer controls of one operation: name, default, lower and upper bound.
 type Control = (&'static str, u64, u64, u64);
 
@@ -33,6 +56,9 @@ pub fn accepted_arguments(operation: &str) -> Option<&'static [&'static str]> {
         "bootstrap_population" => &super::uncertainty::BOOTSTRAP_ARGUMENTS,
         "compare_regimens" => &super::exposure::COMPARISON_ARGUMENTS,
         "event_sensitivities" => &super::derivatives::SENSITIVITY_ARGUMENTS,
+        super::sobol::OPERATION => &super::sobol::GSA_ARGUMENTS,
+        super::mcmc::OPERATION => &super::mcmc::POSTERIOR_ARGUMENTS,
+        super::virtual_population::OPERATION => &super::virtual_population::VP_ARGUMENTS,
         "exposure_summary" => &["result", "output", "threshold"],
         "fit_diagnostics" => &["fit"],
         _ => return None,
@@ -48,6 +74,9 @@ pub fn default_max_simulations(operation: &str) -> Option<u64> {
         "profile_likelihood" => 20_000,
         "bootstrap_population" => 1_000_000,
         "event_sensitivities" => 1000,
+        super::sobol::OPERATION => super::sobol::DEFAULT_MAX_SIMULATIONS,
+        super::mcmc::OPERATION => super::mcmc::DEFAULT_MAX_SIMULATIONS,
+        super::virtual_population::OPERATION => super::virtual_population::DEFAULT_MAX_SIMULATIONS,
         _ => return None,
     })
 }
@@ -68,17 +97,17 @@ fn controls(operation: &str) -> &'static [Control] {
     }
 }
 
-struct Embedded<'a> {
-    pointer: String,
-    run: &'a Value,
-    observations: Option<&'a Value>,
+pub(super) struct Embedded<'a> {
+    pub pointer: String,
+    pub run: &'a Value,
+    pub observations: Option<&'a Value>,
 }
 
-fn pointer(parent: &str, key: &str) -> String {
+pub(super) fn pointer(parent: &str, key: &str) -> String {
     format!("{parent}/{}", key.replace('~', "~0").replace('/', "~1"))
 }
 
-fn located<T>(at: &str, result: Result<T>) -> Result<T> {
+pub(super) fn located<T>(at: &str, result: Result<T>) -> Result<T> {
     result.map_err(|mut error| {
         if error.expression.is_none() {
             error.expression = Some(at.to_string());
@@ -118,19 +147,51 @@ fn subjects<'a>(
     Ok(items.len())
 }
 
+/// Bind initial values and plan one run without integrating it.
+fn plan_bound(
+    model: &Arc<CompiledDocument>,
+    at: &str,
+    run: &Value,
+    specs: &[Spec],
+) -> Result<qspquest_core::planning::RunPlan> {
+    let bound: Vec<(&Spec, f64)> = specs.iter().map(|s| (s, s.initial)).collect();
+    let request = located(at, bind(run, &bound))?;
+    let request: qspquest_core::run::RunRequest = serde_json::from_value(request)
+        .map_err(|e| AnalysisError::new("invalid_input", format!("{at}: {e}")))?;
+    located(at, model.plan_run(&request).map_err(AnalysisError::from))
+}
+
+/// Time and side of each result row of a run at the parameters' initial values.
+fn planned_rows_of(plan: &qspquest_core::planning::RunPlan) -> Vec<(f64, String)> {
+    plan.observations
+        .iter()
+        .map(|o| {
+            let side = serde_json::to_value(o.side).expect("side serializes");
+            (o.time, side.as_str().unwrap_or_default().to_string())
+        })
+        .collect()
+}
+
 /// Bind initial values and prepare one run without integrating it.
-fn prepare(
+pub(super) fn prepare(
     model: &Arc<CompiledDocument>,
     embedded: &Embedded,
     specs: &[Spec],
     output: Option<&str>,
 ) -> Result<Value> {
+    Ok(prepare_with_rows(model, embedded, specs, output)?.0)
+}
+
+/// [`prepare`], also returning the planned `(time, side)` of every result
+/// row from the same preparation.
+pub(super) fn prepare_with_rows(
+    model: &Arc<CompiledDocument>,
+    embedded: &Embedded,
+    specs: &[Spec],
+    output: Option<&str>,
+) -> Result<(Value, Vec<(f64, String)>)> {
     let at = &embedded.pointer;
-    let bound: Vec<(&Spec, f64)> = specs.iter().map(|s| (s, s.initial)).collect();
-    let request = located(at, bind(embedded.run, &bound))?;
-    let request: qspquest_core::run::RunRequest = serde_json::from_value(request)
-        .map_err(|e| AnalysisError::new("invalid_input", format!("{at}: {e}")))?;
-    let plan = located(at, model.plan_run(&request).map_err(AnalysisError::from))?;
+    let plan = plan_bound(model, at, embedded.run, specs)?;
     let unit_of = |name: &str| {
         plan.outputs
             .iter()
@@ -179,18 +240,28 @@ fn prepare(
         }
         observed = rows.len();
     }
-    Ok(json!({
+    let rows = planned_rows_of(&plan);
+    let times: Vec<f64> = rows.iter().map(|r| r.0).collect();
+    let sides: Vec<&str> = rows.iter().map(|r| r.1.as_str()).collect();
+    let exposure_grid_error = match super::exposure::exposure_grid(&times, &sides) {
+        Ok(()) => Value::Null,
+        Err(error) => json!(error.message),
+    };
+    let summary = json!({
         "pointer": at,
         "time_unit": plan.time_unit,
         "start": plan.start,
         "end": plan.end,
         "result_rows": plan.observations.len(),
+        // Why exposure metrics cannot integrate these rows, or null if they can.
+        "exposure_grid_error": exposure_grid_error,
         "events": plan.events.len(),
         "outputs": plan.outputs.iter().map(|o| json!({"name": o.name, "unit": o.unit})).collect::<Vec<_>>(),
         "observation_records": observed,
         "budgets": plan.workload.budgets,
         "prospective_identity": plan.prospective_identity,
-    }))
+    });
+    Ok((summary, rows))
 }
 
 /// Prepare an analysis without simulating or drawing random numbers.
@@ -247,6 +318,24 @@ pub fn plan(
     let Some(model) = model else {
         return fail(format!("{operation} requires a compiled model"));
     };
+    if let Some(admit) = self_admitting(operation) {
+        let admitted = admit(model, arguments)?;
+        record["model_content_hash"] = json!(model.model_content_hash());
+        record["stochastic"] = json!(admitted.stochastic);
+        record["max_simulations"] = json!(admitted.max_simulations);
+        record["max_simulations_from_request"] = json!(args.get("max_simulations").is_some());
+        record["required_simulations"] = json!(admitted.required);
+        record["controls"] = admitted.controls;
+        record["parameters"] = json!(admitted.parameters);
+        record["readouts"] = json!(admitted.readouts);
+        record["runs"] = json!(admitted.runs);
+        record["deferred_checks"] = json!([
+            "Every native integration and readout runs only at execution.",
+            "Runs are prepared at each parameter's initial value or distribution median; sampled values are checked when they are simulated.",
+            "Convergence, mixing and estimator precision are properties of the executed result.",
+        ]);
+        return Ok(record);
+    }
     let default = default_max_simulations(operation).expect("model operation");
     let max_simulations = args.int("max_simulations", default, 1, 1_000_000)?;
     // A comparison without variability is one deterministic subject.
@@ -255,11 +344,11 @@ pub fn plan(
     let mut values = serde_json::Map::new();
     if deterministic {
         if args.get("subjects").is_some_and(|v| v.as_u64() != Some(1)) {
-            return fail("a comparison without omega has one deterministic subject; supply omega for virtual subjects");
+            return fail("a comparison without omega or parameter_draws has one deterministic subject; supply either for virtual subjects");
         }
         if args.get("seed").is_some() {
             return fail(
-                "a deterministic comparison draws no random numbers; seed applies only with omega",
+                "a deterministic comparison draws no random numbers; seed applies only with omega or parameter_draws",
             );
         }
         values.insert("subjects".into(), json!(1));
@@ -285,17 +374,28 @@ pub fn plan(
         }
     } else if typical {
         let parameters = named_quantities(args.required("parameters")?, "parameters")?;
-        let specs = fixed_specs(&parameters)?;
-        random_effects(
-            &specs,
-            args.get("random_effects"),
-            args.required("omega")?,
-            if operation == "compare_regimens" {
-                "comparison"
-            } else {
-                "VPC"
-            },
-        )?;
+        let specs = if operation == "compare_regimens" {
+            let draws =
+                super::exposure::comparison_draws(args.get("parameter_draws"), &parameters)?;
+            let specs =
+                super::exposure::comparison_specs(&parameters, draws.as_ref(), args.get("omega"))?;
+            super::exposure::comparison_effects(
+                &specs,
+                args.get("random_effects"),
+                args.get("omega"),
+                draws.is_some(),
+            )?;
+            specs
+        } else {
+            let specs = fixed_specs(&parameters)?;
+            random_effects(
+                &specs,
+                args.get("random_effects"),
+                args.required("omega")?,
+                "VPC",
+            )?;
+            specs
+        };
         percentiles(args.get("percentiles"))?;
         specs
     } else {
