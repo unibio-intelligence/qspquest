@@ -20,8 +20,10 @@ receives no partial trajectory. Negative resets cannot be hidden by later
 same-time boluses or resets.
 
 Values must be finite and greater than or equal to zero; negative zero passes.
-Initial states, reset values, analytic propagation results and states supplied
-directly for output evaluation are checked exactly.
+Initial states, set reset values, analytic propagation results and states
+supplied directly for output evaluation are checked exactly. A multiply reset
+scales an integrated value, so its result is checked with that state's
+integration tolerance below.
 
 A numerical integrator controls each state only to within its absolute
 tolerance. States produced by numerical integration (accepted steps and

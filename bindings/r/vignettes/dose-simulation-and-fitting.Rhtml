@@ -39,7 +39,7 @@ archive, install the package and open its vignette.</p>
 
 <pre><code>
 install.packages("jsonlite", repos = "https://cloud.r-project.org")
-install.packages("qspquest_0.2.0.tar.gz", repos = NULL, type = "source")
+install.packages("qspquest_0.2.1.tar.gz", repos = NULL, type = "source")
 vignette("dose-simulation-and-fitting", package = "qspquest")
 </code></pre>
 
@@ -169,12 +169,15 @@ uses one-based <code>SOURCE_ROW</code> indices into the imported data frame.
 Each residual is observed minus predicted concentration in mg/L.</p>
 
 <pre><code class="r-example">
+# Outside an interactive session, draw to a null device so no file is written.
+if (!interactive()) pdf(NULL)
 limits &lt;- range(c(predictions$PRED, predictions$DV))
 plot(predictions$PRED, predictions$DV, pch = 19, asp = 1,
      xlim = limits, ylim = limits,
      xlab = "Predicted concentration (mg/L)",
      ylab = "Observed concentration (mg/L)")
 abline(0, 1, lty = 2)
+if (!interactive()) invisible(dev.off())
 </code></pre><!-- end R -->
 
 <figure>

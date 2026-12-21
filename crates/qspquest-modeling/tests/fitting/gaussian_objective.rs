@@ -293,6 +293,7 @@ fn fit_recovers_volume_across_repeated_doses_and_reset() {
         regimen.administrations.push(dose);
     }
     regimen.resets.push(StateReset {
+        operation: qspquest_core::ResetOperation::Set,
         target: "central".into(),
         time: q(3., "h"),
         value: q(0., "mg"),

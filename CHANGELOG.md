@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.4.0
+
+- The solver backend is upstream Diffsol 0.20.3 (previously 0.18.0) at a
+  pinned Git revision. Results record `backend_version` as
+  `0.20.3+git:<revision>`, so engine identities and result records differ from
+  0.3.0. Adjoint tolerances and callback-derived solver limits are unchanged.
+- A scheduled reset can declare `"operation": "multiply"` to scale its target
+  by a nonnegative factor written with unit `1` (x = v·x) instead of setting
+  it (x = v, the default). Forward sensitivities of the target are scaled by
+  the same factor. Requests without `operation` behave, serialize and hash as
+  before. Root-event resets refuse `multiply`. Rust callers that construct
+  `Event::Reset`, `StateReset` or `RootAction::Reset` add
+  `operation: ResetOperation::Set` to keep their behavior, and custom
+  `Model::apply_reset` implementations take the new `operation` argument.
+  Event frames identify multiply resets as `reset_multiply`.
+- The runtime, notebook, R and all-in-one images now use Debian Trixie. The
+  standalone MCP image contains only its executable, required native libraries,
+  runtime data and notices. Use its MCP endpoint or `docker logs` to inspect it.
+  It contains no shell or package manager.
+- Updated the MCP transport and archive libraries and patched the Wasmtime,
+  Rustls and WebPKI dependencies. The release locks `rmcp` 3.16.0, `zip` 9.8.2,
+  `wasmtime` 48.0.12, `rustls` 0.23.49 and `rustls-webpki` 0.103.16. It also
+  updates URL parsing, the bundled root certificates and the Tokio runtime.
+- R package 0.2.1: `global_sensitivity`, `virtual_population` and
+  `sample_posterior` accept named lists of readouts, constraints, calibration
+  targets, observations and experiments (names become readout names or
+  experiment labels) and refuse missing scalar controls instead of silently
+  using defaults. The help page states that readout and observation `row`
+  values are zero-based, that posterior predictive percentiles exclude
+  residual error, and how calibration status and draws relate. The vignette
+  plot no longer writes `Rplots.pdf` when run non-interactively.
+
 ## 0.3.0
 
 - `global_sensitivity` computes variance-based (Sobol) first-order,

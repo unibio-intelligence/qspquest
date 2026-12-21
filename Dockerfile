@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1@sha256:4edf897a3ffa55b89f906fc8cc78afdb3f1834cc9c7083565e611a8a7d5fe99e
 ARG RUST_IMAGE=rust:1.98.1-slim-bookworm@sha256:ff521445a372125ed4f76e1453a1f8098f2d05332d1601d30db1c1f62757e730
-ARG PYTHON_IMAGE=python:3.14.6-slim-bookworm@sha256:4c92ffcde4dd6f1ff72a24518f49fd4990b27134987dfa31a733badde66df9f8
+ARG PYTHON_IMAGE=python:3.14.11-slim-trixie@sha256:03d49e06b761277805c529646a538515c22d7b1e2240fc62b704b0e027a2ae2e
 
 FROM ${RUST_IMAGE} AS builder
 ARG RUST_IMAGE
@@ -42,11 +42,12 @@ ARG PYTHON_IMAGE
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PIP_DISABLE_PIP_VERSION_CHECK=1 PIP_NO_CACHE_DIR=1 \
     MPLCONFIGDIR=/tmp/matplotlib
 # libSBML wheels link against Expat on minimal Debian runtimes.
-RUN apt-get update && apt-get install -y --no-install-recommends libexpat1 \
+RUN apt-get -o APT::Update::Error-Mode=any update \
+    && apt-get install -y --no-install-recommends libexpat1 libc-bin libc6 \
     && rm -rf /var/lib/apt/lists/*
 LABEL org.opencontainers.image.title="QSPQuest" \
       org.opencontainers.image.vendor="UniBio Intelligence" \
-      org.opencontainers.image.version="0.3.0" \
+      org.opencontainers.image.version="0.4.0" \
       org.opencontainers.image.licenses="Apache-2.0" \
       org.opencontainers.image.description="QSPQuest CLI and Python analysis; bounded local scientific computation"
 COPY --from=builder /out/inventories/ /opt/qspquest/inventories/
@@ -105,10 +106,30 @@ RUN python3 scripts/prepare-r-source.py /tmp/qspquest-r-source \
 RUN --mount=type=bind,source=docker/inventory.sh,target=/tmp/inventory.sh \
     INVENTORY_PYTHON=/opt/build-env/bin/python sh /tmp/inventory.sh /out/inventories/r-builder r-builder "$RUST_IMAGE"
 
+FROM scratch AS r-runtime-install
+COPY <<'INSTALL_R' /install-r-runtime.sh
+#!/bin/sh
+set -eu
+. /etc/os-release
+if [ "${VERSION_CODENAME:-}" != trixie ]; then
+    echo "The R runtime package pins require Debian Trixie." >&2
+    exit 1
+fi
+printf '%s\n' 'deb [signed-by=/usr/share/keyrings/debian-archive-keyring.gpg] https://deb.debian.org/debian trixie-backports main' \
+    > /etc/apt/sources.list.d/qspquest-r-backports.list
+apt-get -o APT::Update::Error-Mode=any update
+apt-get install -y --no-install-recommends r-base-core
+apt-get install -y -t trixie-backports --no-remove --no-install-recommends libcurl4t64
+# Backports replaces old uploads. Accept superseding builds and enforce the security minimum.
+dpkg --compare-versions "$(dpkg-query -W -f='${Version}' libcurl4t64)" ge '8.23.0-2~bpo13+1'
+rm /etc/apt/sources.list.d/qspquest-r-backports.list
+rm -rf /var/lib/apt/lists/*
+INSTALL_R
+
 FROM runtime-base AS r
 USER root
-RUN apt-get update && apt-get install -y --no-install-recommends r-base-core \
-    && rm -rf /var/lib/apt/lists/*
+RUN --mount=type=bind,from=r-runtime-install,source=/install-r-runtime.sh,target=/tmp/install-r-runtime.sh \
+    sh /tmp/install-r-runtime.sh
 COPY --from=r-builder /out/r-library/ /opt/qspquest/r-library/
 COPY --from=tutorial-assets /tutorial/docs/examples/r_quickstart.R /opt/qspquest/r_quickstart.R
 COPY --from=r-builder /out/inventories/r-builder/ /opt/qspquest/inventories/r-builder/
@@ -156,8 +177,8 @@ USER root
 LABEL org.opencontainers.image.title="QSPQuest" \
       org.opencontainers.image.source="https://github.com/unibio-intelligence/qspquest" \
       org.opencontainers.image.description="QSPQuest CLI, Python, Jupyter, R and MCP server; bounded local scientific computation"
-RUN apt-get update && apt-get install -y --no-install-recommends r-base-core \
-    && rm -rf /var/lib/apt/lists/*
+RUN --mount=type=bind,from=r-runtime-install,source=/install-r-runtime.sh,target=/tmp/install-r-runtime.sh \
+    sh /tmp/install-r-runtime.sh
 COPY --from=r-builder /out/r-library/ /opt/qspquest/r-library/
 COPY --from=r-builder /out/inventories/r-builder/ /opt/qspquest/inventories/r-builder/
 COPY --from=tutorial-assets /tutorial/docs/examples/r_quickstart.R /opt/qspquest/r_quickstart.R

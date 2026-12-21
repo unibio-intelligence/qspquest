@@ -136,17 +136,24 @@ pub trait Model {
             amount * scale;
         Ok(())
     }
-    /// Constant state resets have zero parameter derivative for the reset state.
+    /// `Set` assigns a constant, so the reset state has zero parameter
+    /// derivative; `Multiply` scales the state by a constant factor, so its
+    /// derivative scales by the same factor.
     fn apply_reset(
         &self,
-        _time: f64,
+        time: f64,
         target: usize,
         value: f64,
+        operation: qspquest_core::ResetOperation,
         state: &mut [f64],
     ) -> Result<(), Error> {
-        *state
+        let x = state
             .get_mut(target)
-            .ok_or_else(|| Error::new(ErrorCode::InvalidInput, "invalid reset target"))? = value;
+            .ok_or_else(|| Error::new(ErrorCode::InvalidInput, "invalid reset target"))?;
+        *x = match operation {
+            qspquest_core::ResetOperation::Set => value,
+            qspquest_core::ResetOperation::Multiply => multiply_reset(time, *x, value)?,
+        };
         Ok(())
     }
     /// Receive the unscaled input rate so zero dose scales retain their derivatives.
@@ -270,11 +277,18 @@ impl ProtocolExt for Protocol {
                 return Err("invalid dose".into());
             }
             if let Event::Reset {
-                value, time, order, ..
+                value,
+                time,
+                order,
+                operation,
+                ..
             } = e
             {
                 if !value.is_finite() {
                     return Err("reset value must be finite".into());
+                }
+                if *operation == qspquest_core::ResetOperation::Multiply && *value < 0.0 {
+                    return Err("multiply reset factor must be nonnegative".into());
                 }
                 if !reset_orders.insert((if *time == 0.0 { 0 } else { time.to_bits() }, *order)) {
                     return Err("simultaneous resets require distinct order values".into());
@@ -358,6 +372,18 @@ fn simulation_rows<M: Model>(model: &M, protocol: &Protocol) -> Vec<(f64, &'stat
         }
     }
     rows
+}
+
+/// Scale a state or sensitivity by a reset factor, refusing overflow at the jump.
+pub(crate) fn multiply_reset(time: f64, x: f64, factor: f64) -> Result<f64, Error> {
+    let y = x * factor;
+    if y.is_finite() {
+        Ok(y)
+    } else {
+        let mut error = Error::new(ErrorCode::Domain, "multiply reset overflow");
+        error.time = Some(time);
+        Err(error)
+    }
 }
 
 /// Segment only at true dosing discontinuities, never at ordinary sample times.
@@ -671,14 +697,25 @@ where
                     value,
                     order,
                     active_inputs,
-                } if *time == t => Some((*order, *target, *value, *active_inputs)),
+                    operation,
+                } if *time == t => Some((*order, *target, *value, *active_inputs, *operation)),
                 _ => None,
             })
             .collect();
         resets.sort_by_key(|(order, ..)| *order);
-        for (_, target, value, active_inputs) in resets {
-            model.apply_reset(t, target, value, &mut state)?;
-            check_after_reset(model, t, &state, &invariant_tolerances, target)?;
+        for (_, target, value, active_inputs, operation) in resets {
+            model.apply_reset(t, target, value, operation, &mut state)?;
+            match operation {
+                // A set value is exact, so its target is checked strictly.
+                qspquest_core::ResetOperation::Set => {
+                    check_after_reset(model, t, &state, &invariant_tolerances, target)?
+                }
+                // A multiplied value is still an integrated value, checked with
+                // the same slack as every later check of this state.
+                qspquest_core::ResetOperation::Multiply => {
+                    model.check_integrated_state(t, &state, &invariant_tolerances)?
+                }
+            }
             record_crossing(&state, &fired, &mut queued_root)?;
             if active_inputs == qspquest_core::ActiveInputs::StopTarget {
                 for (id, event) in protocol.events.iter().enumerate() {
@@ -866,13 +903,8 @@ where
                 solver.config_mut().minimum_timestep = 0.0;
                 // Every accepted step evaluates callbacks; the shared callback
                 // budget is the execution limit across all smooth intervals.
-                // Diffsol 0.18.0 has no step limit; the callback budget alone
-                // then bounds the solve.
-                #[cfg(diffsol_step_limit)]
-                {
-                    solver.config_mut().maximum_number_timesteps =
-                        usize::try_from(budgets.solver_callbacks).unwrap_or(usize::MAX);
-                }
+                solver.config_mut().maximum_number_timesteps =
+                    usize::try_from(budgets.solver_callbacks).unwrap_or(usize::MAX);
                 $configure(&mut solver);
                 $stop(&mut solver).map_err(|source| {
                     let mut error = solver_error(source);

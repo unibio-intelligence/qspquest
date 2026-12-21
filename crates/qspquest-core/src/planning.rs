@@ -107,7 +107,8 @@ pub struct PlannedEvent {
     /// All event times and infusion durations use RunPlan.time_unit.
     pub event: Event,
     pub target_name: String,
-    /// Reset value uses state units; delivered dose amount uses input units before model scaling.
+    /// A set reset value uses state units and a multiply reset factor uses unit `1`;
+    /// delivered dose amount uses input units before model scaling.
     pub quantity_unit: ExactUnit,
 }
 

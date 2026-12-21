@@ -28,6 +28,7 @@ PopulationUncertaintyMethod = Union[Literal['focei_observed_outer_hessian'], Lit
 PositiveFixedEffectIntervalMethod = Literal['positive_fixed_effect_log_wald_delta_v1']
 ProbitNormalFitSchema = Literal['qspquest.probit-normal-binomial-fit/v0.1']
 ProbitNormalResultSchema = Literal['qspquest.probit-normal-binomial-result/v0.1']
+ResetOperation = Literal['set', 'multiply']
 ResultSchema = Literal['qspquest.result/v0.1']
 RunSchema = Literal['qspquest.run/v0.1']
 ScalarFitResultSchema = Literal['qspquest.scalar-fit-result/v0.1']
@@ -735,12 +736,15 @@ class _SensitivityResultRunResultRequired(TypedDict):
 class SensitivityResultRunResult(_SensitivityResultRunResultRequired, total=False):
     request_id: Union[str, None]
 
-class StateReset(TypedDict):
+class _StateResetRequired(TypedDict):
     active_inputs: ActiveInputs
     order: int
     target: str
     time: Quantity
     value: Quantity
+
+class StateReset(_StateResetRequired, total=False):
+    operation: ResetOperation
 
 class SteadyStateRequest(TypedDict):
     absolute_tolerance: Quantity

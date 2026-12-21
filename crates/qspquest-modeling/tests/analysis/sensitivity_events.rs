@@ -33,8 +33,15 @@ impl Model for Pk {
         x[3] += dose / self.v;
         Ok(())
     }
-    fn apply_reset(&self, _: f64, target: usize, value: f64, x: &mut [f64]) -> Result<(), Error> {
-        if target != 0 {
+    fn apply_reset(
+        &self,
+        _: f64,
+        target: usize,
+        value: f64,
+        operation: qspquest_core::ResetOperation,
+        x: &mut [f64],
+    ) -> Result<(), Error> {
+        if target != 0 || operation != qspquest_core::ResetOperation::Set {
             return Err(Error::new(
                 ErrorCode::InvalidInput,
                 "primal target required",
@@ -166,6 +173,7 @@ fn infusion_and_reset_sensitivities_match_full_trajectory_finite_differences() {
         duration: 4.,
     });
     p.events.push(Event::Reset {
+        operation: qspquest_core::ResetOperation::Set,
         time: 3.,
         target: 0,
         value: 2.,

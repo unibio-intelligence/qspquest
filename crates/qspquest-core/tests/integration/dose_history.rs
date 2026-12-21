@@ -168,6 +168,7 @@ fn invalid_metadata_and_undefined_queries_do_not_become_numeric_history() {
     assert!(DoseHistory::new(vec![bad], SimultaneousDose::First).is_err());
     let mut reset = valid.clone();
     reset.event = Event::Reset {
+        operation: qspquest_core::ResetOperation::Set,
         time: -1.,
         target: 0,
         value: 0.,

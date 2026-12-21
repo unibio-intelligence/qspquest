@@ -127,7 +127,8 @@ maximum scaled residual and an identity record. Feed the returned initial
 states into an ordinary run to simulate the cycle trajectory.
 
 Model and request lag, input-unit conversion, bioavailability, dosing scale and
-resets work as in a normal run. History, switches, changing covariates and
+resets work as in a normal run. A multiply reset is linear, so the solve keeps
+its factor in the homogeneous cycle. History, switches, changing covariates and
 checkpoints are currently rejected. The operation returns only the steady
 states; outputs that depend directly on time need not be periodic.
 JSON schemas are exported for both envelopes. Binding entry points:

@@ -167,8 +167,19 @@ impl RootDirection {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum RootAction {
-    Reset { target: String, value: Quantity },
-    Bolus { target: String, amount: Quantity },
+    /// Root-event resets support only `set`; `multiply` is refused when the model compiles.
+    Reset {
+        target: String,
+        value: Quantity,
+        /// The schema admits only `set`; a parsed `multiply` is refused when the model compiles.
+        #[serde(default, skip_serializing_if = "crate::ResetOperation::is_set")]
+        #[cfg_attr(feature = "schema", schemars(with = "RootResetOperation"))]
+        operation: crate::ResetOperation,
+    },
+    Bolus {
+        target: String,
+        amount: Quantity,
+    },
 }
 
 /// A dimensionless phase, zero before its parameter-bound time and one after.
@@ -330,4 +341,13 @@ pub struct LinearPkDepot {
     pub initial: Initial,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dosing_override: Option<Dosing>,
+}
+
+/// Schema of a root-event reset operation: only `set`.
+#[cfg(feature = "schema")]
+#[derive(schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+#[allow(dead_code)]
+enum RootResetOperation {
+    Set,
 }

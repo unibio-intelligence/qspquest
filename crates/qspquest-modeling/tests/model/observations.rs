@@ -48,6 +48,7 @@ fn request() -> Request {
             },
         ],
         resets: vec![StateReset {
+            operation: qspquest_core::ResetOperation::Set,
             target: "central".into(),
             time: q(2.0, "h"),
             value: q(3000.0, "ug"),

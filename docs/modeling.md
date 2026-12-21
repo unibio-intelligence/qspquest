@@ -45,7 +45,10 @@ are included as runnable examples.
 Simulation requests use the `qspquest.run/v0.1` schema. They declare a
 solver, execution budgets, a regimen, sample times, tolerances, and any
 parameter or initial-state overrides. A regimen can include boluses,
-infusions, repeated doses, covariates and changes, and resets. Use the
+infusions, repeated doses, covariates and changes, and resets. A reset sets
+its target to `value` unless it declares `"operation": "multiply"`; then it
+multiplies the current amount by a nonnegative factor written with unit `1`. Resets at the
+same time apply in `order`. Root-event reset actions support only `set`. Use the
 [complete synthetic request](../conformance/requests/synthetic-pbpk-24.json)
 as a template. `observations` can request a `pre` or `post` value at an event
 time; the returned `times` and `sides` preserve that distinction.

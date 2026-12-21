@@ -65,7 +65,14 @@ sample_posterior(model, parameters, error, run = NULL, observations = NULL,
 \item{arguments}{A named list of native arguments for \code{run_analysis}.}
 \item{run}{A \code{qspquest.run/v0.1} request as an R list.}
 \item{observations}{A list of rows, each with \code{row}, \code{output},
-\code{value} (a quantity) and optional \code{censoring = "left"}.}
+\code{value} (a quantity) and optional \code{censoring = "left"}. \code{row}
+is a zero-based index into the result rows of \code{simulate_model(model, run)}:
+\code{row = 0L} is the first result row. Without an explicit observation grid,
+result rows can include the run start and rows before and after dose events
+as well as the requested samples, so check the simulated \code{times} and
+\code{sides} (pre- and post-dose rows share a time). When a fit or sampled
+analysis varies a dose time or lag, give an explicit
+\code{regimen$observations} grid so a moving dose cannot shift the rows.}
 \item{parameters}{A named list. For fitting, each item has \code{initial},
 \code{lower}, \code{upper}, \code{unit} and optional \code{path}; for
 simulation-based checks, each item is a quantity with \code{value} and
@@ -117,30 +124,45 @@ step and agreement tolerances.}
 list of readouts, each with \code{output}, \code{metric} (\code{"value"},
 \code{"auc"}, \code{"cmax"}, \code{"cmin"}, \code{"tmax"}, \code{"endpoint"} or
 \code{"time_above_threshold"}), \code{row} for values, \code{threshold} and an
-optional \code{name}. In these functions and \code{sample_posterior} each
+optional \code{name}. As for observations, \code{row} is zero-based:
+\code{row = 0L} selects the first result row. A named list uses its names as
+readout names. In these functions and \code{sample_posterior} each
 parameter has \code{lower}, \code{upper}, \code{unit} and an optional
-\code{distribution}: \code{list(kind = "uniform")} (default),
-\code{"log_uniform"}, \code{"normal"} with \code{mean} and \code{sd}, or
-\code{"lognormal"} with \code{median} and \code{sd_log}, limited to the bounds.
-In \code{sample_posterior} the distribution is the prior.}
+\code{distribution}, always a list with \code{kind}:
+\code{list(kind = "uniform")} (default), \code{list(kind = "log_uniform")},
+\code{list(kind = "normal", mean = 0.1, sd = 0.02)} or
+\code{list(kind = "lognormal", median = 0.1, sd_log = 0.3)}, limited to the
+bounds. \code{mean}, \code{sd} and \code{median} are in the parameter's unit;
+\code{sd_log} is the unitless SD of the parameter's natural logarithm. In \code{sample_posterior} the
+distribution is the prior.}
 \item{base_samples, second_order, bootstrap, max_failure_fraction}{Sobol
 design: base samples (each costs \code{d + 2} simulations, or \code{2d + 2}
 with second-order indices), bootstrap replicates for intervals and the
 largest fraction of base samples allowed to fail.}
 \item{constraints, count, max_candidates, calibration}{Plausibility ranges
 (\code{readout}, \code{lower}, \code{upper}), the number of plausible patients
-wanted, the candidate limit and optional moment targets
-\code{list(targets = list(list(readout, mean, sd, scale)))}.}
+wanted, the candidate limit and optional moment targets, for example
+\code{list(targets = list(list(readout = "trough", mean = 1.2, sd = 0.3,
+scale = "linear")))}, with \code{mean} and \code{sd} on the chosen
+\code{scale} (\code{"linear"} or \code{"log"}).}
 \item{experiments}{Instead of \code{run} and \code{observations}, a list of
 experiments with \code{label}, \code{run} and \code{observations} that share
-the parameters.}
+the parameters. A named list uses its names as labels.}
 \item{chains, warmup, samples, thin, initialization, max_initialization_attempts}{MCMC
 controls: chains start from prior draws or from \code{initial} values.}
-\item{posterior_predictive}{Whether to report prediction percentiles at every
-observation.}
+\item{posterior_predictive}{Whether to report, at every observation,
+percentiles of the model prediction over the posterior draws. They exclude
+residual error, so they are bands for the model prediction, not intervals for
+future observations.}
 }
 \value{A parsed result list. Inspect \code{status} before interpreting
-estimates; a returned result does not imply convergence.}
+estimates; a returned result does not imply convergence. For
+\code{virtual_population}, a \code{complete} status means enough plausible
+patients were found; calibration is reported separately in
+\code{calibration$status} (\code{"attained"}, \code{"not_attained"} or
+\code{"not_attempted"}). \code{summary} describes the unweighted plausible
+patients, and \code{parameter_draws} are the uncalibrated plausible patients
+unless calibration is attained.}
 \details{\code{fit_data} is the same analysis as the Python \code{fit_data};
 \code{fit_individual_data} fits the native requests that
 \code{individual_fit_data_requests} prepares from data frames. The SAEM objective is a complete-data surrogate,
@@ -173,6 +195,15 @@ run <- list(
     administrations = list(), rtol = 1e-9, atol = 1e-11))
 summary <- exposure_summary(simulate_model(model, run), "remaining")
 summary$auc
+# Readout rows are zero-based. This run has no doses, so its result rows are
+# the sampled times: row 0 is 0 h and row 3 is 8 h. Names of the readout list
+# become readout names.
+population <- virtual_population(model, run,
+  list(k = list(lower = 0.05, upper = 0.2, unit = "1/h")),
+  readouts = list(at_8h = list(output = "remaining", row = 3L)),
+  constraints = list(list(readout = "at_8h", upper = 3)),
+  count = 5L, seed = 1L)
+population$status
 observations <- lapply(seq_along(c(0, 2, 4, 8, 12, 24)) - 1L, function(row)
   list(row = row, output = "remaining",
        value = quantity(6 * exp(-0.1 * c(0, 2, 4, 8, 12, 24)[row + 1L]), "mg")))
