@@ -159,6 +159,7 @@ fn resetting_cycle_has_unique_fixed_point_even_without_clearance() {
     c.events.insert(
         0,
         Event::Reset {
+            operation: qspquest_core::ResetOperation::Set,
             time: 0.,
             target: 0,
             value: 7.,
@@ -189,6 +190,28 @@ fn resetting_cycle_has_unique_fixed_point_even_without_clearance() {
             .code,
         ErrorCode::Unsupported
     );
+}
+
+#[test]
+fn multiply_reset_cycle_matches_closed_form_fixed_point() {
+    // k = 0.1/h, period 12 h, 20-unit bolus at 0 and x -> 0.5 x at 6 h:
+    // x0 = 0.5 (x0 + 20) exp(-1.2), so x0 = 10 a / (1 - 0.5 a) with a = exp(-1.2).
+    let m = LinearPk::new(1., &[10.], &[], None).unwrap();
+    let mut c = cycle();
+    c.events.push(Event::Reset {
+        operation: qspquest_core::ResetOperation::Multiply,
+        time: 6.,
+        target: 0,
+        value: 0.5,
+        order: 0,
+        active_inputs: qspquest_core::ActiveInputs::Continue,
+    });
+    let s = m
+        .periodic_steady_state(&c, Budgets::default(), tolerance())
+        .unwrap();
+    let a = (-1.2f64).exp();
+    let expected = 10. * a / (1. - 0.5 * a);
+    assert!((s.amounts[0] - expected).abs() < 1e-11, "{:?}", s.amounts);
 }
 
 #[test]
@@ -282,6 +305,7 @@ fn crossing_infusion_respects_stop_resets_before_and_after_boundary() {
                 duration: 4.,
             },
             Event::Reset {
+                operation: qspquest_core::ResetOperation::Set,
                 time: reset_time,
                 target: 0,
                 value: 3.,
@@ -337,6 +361,7 @@ fn wrapped_cycle_matches_long_unsplit_administrations_with_resets() {
         }];
         if let Some(time) = reset_time {
             c.events.push(Event::Reset {
+                operation: qspquest_core::ResetOperation::Set,
                 time,
                 target: 0,
                 value: 3.,
@@ -368,6 +393,7 @@ fn wrapped_cycle_matches_long_unsplit_administrations_with_resets() {
                 let t = time + 12. * i as f64;
                 if t <= long.end {
                     long.events.push(Event::Reset {
+                        operation: qspquest_core::ResetOperation::Set,
                         time: t,
                         target: 0,
                         value: 3.,
@@ -401,6 +427,7 @@ fn multi_period_infusions_match_unsplit_repetition_and_constant_input() {
             }];
             if let Some(time) = reset {
                 c.events.push(Event::Reset {
+                    operation: qspquest_core::ResetOperation::Set,
                     time,
                     target: 0,
                     value: 3.,
@@ -435,6 +462,7 @@ fn multi_period_infusions_match_unsplit_repetition_and_constant_input() {
             if let Some(time) = reset {
                 for i in 0..=100 {
                     long.events.push(Event::Reset {
+                        operation: qspquest_core::ResetOperation::Set,
                         time: time + 12. * i as f64,
                         target: 0,
                         value: 3.,

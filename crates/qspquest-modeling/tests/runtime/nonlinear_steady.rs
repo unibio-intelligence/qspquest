@@ -133,6 +133,7 @@ fn overlapping_infusions_reach_saturable_constant_input_equilibrium() {
 fn reset_cycle_verifies_twice_and_rejects_invalid_tolerance_vectors() {
     let mut cycle = protocol(5.);
     cycle.events.push(Event::Reset {
+        operation: qspquest_core::ResetOperation::Set,
         time: 0.,
         target: 0,
         value: 3.,

@@ -91,7 +91,9 @@ def prepare(root, destination, r="R"):
 CARGO_TARGET_DIR = $(CURDIR)/rust-target
 PKG_LIBS = $(CARGO_TARGET_DIR)/release/libqspquest_r.a
 .PHONY: rustlib
+# Remove package-local Cargo intermediates after linking.
 all: $(SHLIB)
+\trm -rf rust-target
 $(SHLIB): rustlib
 rustlib:
 \t$(CARGO) build --manifest-path engine/bindings/r/src/rust/Cargo.toml --package qspquest-r --release --locked --target-dir $(CARGO_TARGET_DIR)

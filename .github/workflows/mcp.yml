@@ -129,7 +129,7 @@ jobs:
           docker run -d --name mcp-check -p 18765:8080 -v "$PWD/bindings/mcp/tests/library:/opt/qspquest/library:ro" -e QSPQUEST_LIBRARY_DIR=/opt/qspquest/library -e QSPQUEST_MCP_PREWARM=0 qspquest-mcp:ci
           trap 'docker rm -f mcp-check' EXIT
           python3 bindings/mcp/scripts/smoke.py --url http://127.0.0.1:18765 --output mcp-container.json
-          docker run --rm --network none --entrypoint tar qspquest-mcp:ci -C /opt/qspquest -cf - inventories > mcp-inventories.tar
+          docker cp mcp-check:/opt/qspquest/inventories - > mcp-inventories.tar
           docker image inspect qspquest-mcp:ci > mcp-image.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()

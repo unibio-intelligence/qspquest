@@ -13,7 +13,7 @@ model with first-order oral absorption:
 
 The model and data are synthetic, not patient data. The example requires the
 complete QSPQuest source, a Git checkout or the
-[GitHub source archive](https://github.com/unibio-intelligence/qspquest/archive/refs/tags/v0.3.0.tar.gz)
+[GitHub source archive](https://github.com/unibio-intelligence/qspquest/archive/refs/tags/v0.4.0.tar.gz)
 of the release (the Python source distribution omits the documentation and
 examples), and CPython 3.10+. For the source installation below,
 Rust 1.89 or newer, Cargo and a native compiler must be on `PATH`.

@@ -62,7 +62,7 @@ fn all_diffsol_methods_follow_bolus_and_infusion_boundaries() {
             request.solver = solver;
             let result = compiled.execute(&request).unwrap();
             assert_eq!(result.identity.backend, "diffsol");
-            assert!(result.identity.backend_version.starts_with("0.18.0+git:"));
+            assert!(result.identity.backend_version.starts_with("0.20.3+git:"));
             assert_eq!(result.identity.algorithm, algorithm);
             assert!(hashes.insert(result.identity.run_request_hash));
             for (i, &time) in result.times.iter().enumerate() {

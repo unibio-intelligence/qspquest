@@ -230,13 +230,27 @@ impl Model for BoundForwardSensitivity {
         time: f64,
         target: usize,
         value: f64,
+        operation: qspquest_core::ResetOperation,
         state: &mut [f64],
     ) -> Result<(), Error> {
         self.target(target)?;
-        self.augmented.apply_reset(time, target, value, state)?;
         let n = self.compiled.states;
-        for p in 0..self.compiled.parameters().len() {
-            state[n + p * n + target] = 0.;
+        let sensitivities = (0..self.compiled.parameters().len()).map(|p| n + p * n + target);
+        if operation == qspquest_core::ResetOperation::Multiply {
+            // Check every product before writing, so a refused reset changes nothing.
+            for i in sensitivities.clone() {
+                crate::multiply_reset(time, state[i], value)?;
+            }
+        }
+        self.augmented
+            .apply_reset(time, target, value, operation, state)?;
+        for i in sensitivities {
+            state[i] = match operation {
+                // x+ = v does not depend on parameters: S+ = 0.
+                qspquest_core::ResetOperation::Set => 0.,
+                // x+ = c x- with constant c: S+ = c S-.
+                qspquest_core::ResetOperation::Multiply => state[i] * value,
+            };
         }
         Ok(())
     }

@@ -177,6 +177,7 @@ fn projected_sensitivities_match_eventful_full_simulations_and_enforce_budget() 
     let base = CompiledDocument::compile(&d).unwrap();
     let mut p = protocol();
     p.events.push(Event::Reset {
+        operation: qspquest_core::ResetOperation::Set,
         time: 2.,
         target: 0,
         value: 2.,
@@ -263,6 +264,7 @@ fn sensitivity_regimen() -> Request {
             },
         ],
         resets: vec![StateReset {
+            operation: qspquest_core::ResetOperation::Set,
             target: "central".into(),
             time: q(2.0, "h"),
             value: q(3000.0, "ug"),

@@ -40,3 +40,46 @@ test_that("sensitivity, virtual populations and posterior sampling follow closed
   expect_identical(k$name, "k")
   expect_true(abs(k$values[[2]] - 0.1) < 0.02)
 })
+
+test_that("named record lists encode as arrays and missing controls are refused", {
+  model <- compile_model(paste("model synthetic_decay", "time_unit = h", "parameters",
+    "  k = 0.1 [1/h] log", "states", "  amount = 6 [mg]", "dynamics",
+    "  d/dt(amount) = -k * amount", "outputs", "  remaining = amount [mg]", "end", sep = "\n"))
+  q <- function(value, unit) list(value = value, unit = unit)
+  run <- list(schema = "qspquest.run/v0.1", solver = "diffsol_bdf",
+    budgets = list(solver_callbacks = 100000L, events = 100L, output_values = 1000L),
+    regimen = list(end = q(8, "h"), samples = lapply(c(0, 8), q, unit = "h"),
+      administrations = list(), rtol = 1e-9, atol = 1e-11))
+  ranges <- list(k = list(lower = 0.05, upper = 0.2, unit = "1/h"))
+  # A named outer list would otherwise encode as a JSON object, which the engine rejects.
+  vp <- virtual_population(model, run, ranges,
+    readouts = list(at_8h = list(output = "remaining", row = 1L)),
+    constraints = list(limit = list(readout = "at_8h", upper = 3)), count = 3L, seed = 1L)
+  expect_identical(vp$status, "complete")
+  expect_true(all(vapply(vp$virtual_patients, function(p) p$readouts[["at_8h"]] <= 3, logical(1))))
+  # NA would encode as JSON null and silently select the default.
+  expect_error(global_sensitivity(model, run, ranges, list(list(output = "remaining", row = 1L)),
+                                  second_order = NA), "second_order must be a single non-missing value")
+  expect_error(virtual_population(model, run, ranges,
+    readouts = list(at_8h = list(output = "remaining", row = 1L)), count = NULL),
+    "count must be a single non-missing value")
+  expect_error(sample_posterior(model, ranges, error = NULL, initialization = NULL),
+    "initialization must be")
+})
+
+test_that("record helpers keep data frames and replace NULL name fields", {
+  # A data frame of experiments encodes row-wise, and named observation lists in
+  # its list-column become arrays.
+  experiments <- data.frame(label = c("a", "b"))
+  experiments$observations <- list(list(first = list(row = 0L)), list(list(row = 1L)))
+  encoded <- jsonlite::fromJSON(qspquest:::.encode(qspquest:::.experiments(experiments)),
+                                simplifyVector = FALSE)
+  expect_identical(vapply(encoded, function(e) e$label, character(1)), c("a", "b"))
+  expect_null(names(encoded[[1]]$observations))
+  expect_identical(encoded[[1]]$observations[[1]]$row, 0L)
+  # An explicit NULL name is replaced by the outer name, not duplicated.
+  readouts <- qspquest:::.records(list(trough = list(name = NULL, output = "cp")),
+                                  "readouts", "name")
+  expect_identical(names(readouts[[1]]), c("name", "output"))
+  expect_identical(readouts[[1]]$name, "trough")
+})

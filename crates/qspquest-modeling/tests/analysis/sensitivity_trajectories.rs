@@ -77,6 +77,7 @@ fn protocol() -> Protocol {
                 duration: 4.,
             },
             Event::Reset {
+                operation: qspquest_core::ResetOperation::Set,
                 time: 3.,
                 target: 0,
                 value: 2.,
@@ -171,6 +172,7 @@ fn unqualified_nonsmooth_models_and_sensitivity_reset_targets_reject() {
     let bound = compiled.bind(&[0.7, 3., 0.6, 9., 0.5]).unwrap();
     let mut p = protocol();
     p.events = vec![Event::Reset {
+        operation: qspquest_core::ResetOperation::Set,
         time: 0.,
         target: 2,
         value: 0.,

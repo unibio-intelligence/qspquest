@@ -52,6 +52,7 @@ fn ordered_resets_cannot_hide_invariant_failure_with_a_later_bolus() {
     let mut p = protocol(0.5);
     p.events = vec![
         Event::Reset {
+            operation: qspquest_core::ResetOperation::Set,
             time: 0.,
             target: 0,
             value: -1.,
@@ -68,6 +69,7 @@ fn ordered_resets_cannot_hide_invariant_failure_with_a_later_bolus() {
     assert_eq!(error.code, ErrorCode::Invariant);
     assert_eq!(error.time, Some(0.));
     p.events[0] = Event::Reset {
+        operation: qspquest_core::ResetOperation::Set,
         time: 0.,
         target: 0,
         value: 0.,
@@ -166,6 +168,7 @@ fn reset_values_stay_strict_within_integrated_runs() {
         .unwrap();
     let mut p = protocol(0.5);
     p.events = vec![Event::Reset {
+        operation: qspquest_core::ResetOperation::Set,
         time: 0.25,
         target: 0,
         value: -1e-13,

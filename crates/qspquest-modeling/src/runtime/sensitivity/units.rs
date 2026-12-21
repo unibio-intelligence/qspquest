@@ -127,9 +127,11 @@ impl Model for UnitBoundForwardSensitivity {
         time: f64,
         target: usize,
         value: f64,
+        operation: qspquest_core::ResetOperation,
         state: &mut [f64],
     ) -> Result<(), Error> {
-        self.inner.apply_reset(time, target, value, state)
+        self.inner
+            .apply_reset(time, target, value, operation, state)
     }
     fn accumulate_infusion_rate(
         &self,

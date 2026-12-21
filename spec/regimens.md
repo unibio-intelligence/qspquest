@@ -82,8 +82,13 @@ A regimen may contain `resets` (omitted means empty):
 }
 ```
 
-The target names a state; it does not need a dosing mapping. The value converts
-to the state's unit and must be finite. Resets share the run's event budget with
+The target names a state; it does not need a dosing mapping. By default a reset
+sets its target (`"operation": "set"`, which is never serialized): the value
+converts to the state's unit and must be finite. With `"operation": "multiply"`
+the value is a finite, nonnegative factor written with unit `1`, and the target
+becomes the factor times its current value. Forward sensitivities of the target
+are zeroed by a set and scaled by a multiply factor. Root-event reset actions
+support only `set`. Resets share the run's event budget with
 expanded administrations. The raw protocol has a corresponding `kind: reset`
 variant with target index, numeric time/value and the same required policy/order.
 `Event::amount()` returns an option: resets do not have a dose amount.

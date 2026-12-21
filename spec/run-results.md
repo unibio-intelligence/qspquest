@@ -297,8 +297,8 @@ bytes for Rust core/engine/WASM sources, the build script, workspace/crate
 manifests, lockfile and Cargo configuration. This distinguishes development
 source changes under the same package version. It is a source/build fingerprint,
 not a binary signature, OCI attestation or proof of installed dependencies.
-The backend uses upstream Diffsol 0.18.0 at a pinned Git revision;
-`backend_version` has the form `0.18.0+git:<full revision>`. Matching these fields
+The backend uses upstream Diffsol at a pinned Git revision.
+`backend_version` has the form `<version>+git:<full revision>`. Matching these fields
 identifies the numerical backend inputs; it says nothing about validity for
 another model, method or target.
 Required copyright and license notices accompany the distribution.

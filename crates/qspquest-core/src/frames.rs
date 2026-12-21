@@ -252,7 +252,10 @@ pub fn events(request: &Value, time_unit: Option<&str>) -> Result<Frame, Error> 
         let t = Unit::parse(&c.time.unit)?.convert(c.time.value, tu)?;
         f.push(vec![
             json!(t),
-            json!("reset"),
+            json!(match c.operation {
+                crate::ResetOperation::Set => "reset",
+                crate::ResetOperation::Multiply => "reset_multiply",
+            }),
             json!(c.target),
             json!(c.value.value),
             json!(c.value.unit),

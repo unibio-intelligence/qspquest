@@ -339,8 +339,9 @@ impl CompiledDocument {
             .events
             .iter()
             .map(|event| {
-                let i = event.target();
-                planning::exact_unit(self.model.state_units[i], Some(&unit))
+                planning::reset_factor_unit(event).unwrap_or_else(|| {
+                    planning::exact_unit(self.model.state_units[event.target()], Some(&unit))
+                })
             })
             .collect();
         let states = self

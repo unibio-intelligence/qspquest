@@ -104,7 +104,14 @@ impl LinearPk {
         for event in &mut homogeneous.events {
             match event {
                 Event::Bolus { amount, .. } | Event::Infusion { amount, .. } => *amount = 0.,
-                Event::Reset { value, .. } => *value = 0.,
+                // A set reset is affine (x = v), so its homogeneous part is x = 0.
+                // A multiply reset (x = c x) is already linear and keeps its factor.
+                Event::Reset {
+                    value,
+                    operation: qspquest_core::ResetOperation::Set,
+                    ..
+                } => *value = 0.,
+                Event::Reset { .. } => {}
             }
         }
         let mut system = vec![vec![0.; n]; n];

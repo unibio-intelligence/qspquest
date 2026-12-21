@@ -1379,12 +1379,21 @@
       "oneOf": [
         {
           "additionalProperties": false,
+          "description": "Root-event resets support only `set`; `multiply` is refused when the model compiles.",
           "properties": {
             "kind": {
               "enum": [
                 "reset"
               ],
               "type": "string"
+            },
+            "operation": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/RootResetOperation"
+                }
+              ],
+              "description": "The schema admits only `set`; a parsed `multiply` is refused when the model compiles."
             },
             "target": {
               "type": "string"
@@ -1479,6 +1488,13 @@
         "threshold"
       ],
       "type": "object"
+    },
+    "RootResetOperation": {
+      "description": "Schema of a root-event reset operation: only `set`.",
+      "enum": [
+        "set"
+      ],
+      "type": "string"
     },
     "Schema": {
       "enum": [

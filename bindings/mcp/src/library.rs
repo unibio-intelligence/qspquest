@@ -1445,13 +1445,14 @@ fn archive_record(
     }
     for i in 0..z.len() {
         let f = z.by_index(i).map_err(|e| e.to_string())?;
-        let path = Path::new(f.name());
-        if !names.insert(f.name().to_owned())
-            || path.is_absolute()
+        let name = f.name().map_err(|e| e.to_string())?;
+        let path = Path::new(name.as_ref());
+        if path.is_absolute()
             || path
                 .components()
                 .any(|c| !matches!(c, std::path::Component::Normal(_)))
-            || f.name().contains('\\')
+            || name.contains('\\')
+            || !names.insert(name.into_owned())
         {
             return Err("Duplicate or unsafe archive member path".into());
         }

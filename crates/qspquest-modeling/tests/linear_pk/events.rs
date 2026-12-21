@@ -49,6 +49,7 @@ fn protocol() -> Protocol {
                 amount: 5.,
             },
             Event::Reset {
+                operation: qspquest_core::ResetOperation::Set,
                 time: 2.,
                 target: 0,
                 value: 7.,
@@ -208,6 +209,7 @@ fn analytic_work_and_output_budgets_reject_without_partial_success() {
     );
     let mut bad = p;
     bad.events.push(Event::Reset {
+        operation: qspquest_core::ResetOperation::Set,
         time: 3.,
         target: 0,
         value: -1.,
