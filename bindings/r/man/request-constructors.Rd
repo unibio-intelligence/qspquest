@@ -71,7 +71,8 @@ A quantity is a list such as \code{list(value = 6, unit = "mg")}.
 Solver tolerances and budgets can be overridden. Sensitivity tolerances,
 fit bounds, observation error, and the units of timestamps and amounts
 are supplied by the caller. For the complete simulation and CSV workflow,
-see \code{vignette("dose-simulation-and-fitting", package = "qspquest")}
+see the installed HTML tutorial at
+\code{system.file("doc", "dose-simulation-and-fitting.html", package = "qspquest")}
 in the installed package.
 }
 \examples{

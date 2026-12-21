@@ -35,12 +35,13 @@ This workflow uses QSPQuest 0.1.2 or later and base R graphics.</p>
 
 <p>For source installation on Linux or macOS, use a C compiler compatible with
 R, Cargo, and rustc 1.89 or newer. From the directory containing the matching R
-archive, install the package and open its vignette.</p>
+archive, install the package and open the installed HTML tutorial.</p>
 
 <pre><code>
 install.packages("jsonlite", repos = "https://cloud.r-project.org")
-install.packages("qspquest_0.2.1.tar.gz", repos = NULL, type = "source")
-vignette("dose-simulation-and-fitting", package = "qspquest")
+install.packages("qspquest_0.2.2.tar.gz", repos = NULL, type = "source")
+utils::browseURL(system.file("doc", "dose-simulation-and-fitting.html",
+                             package = "qspquest"))
 </code></pre>
 
 <p>With the matching package installed, run the remaining examples in order

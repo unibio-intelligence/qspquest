@@ -164,11 +164,11 @@ For downloaded packages, attach the same extras to the local filename, such as
 
 ## R
 
-These instructions install version 0.2.1 of the QSPQuest R package on Linux
+These instructions install version 0.2.2 of the QSPQuest R package on Linux
 and macOS. The R package is versioned separately; the Python package and CLI
 described above are version 0.4.0. CRAN provides the earlier R package 0.1.2
 for Linux and macOS, so `install.packages("qspquest")` installs 0.1.2, not
-0.2.1. Use the [matching source archive](#install-a-downloaded-source-archive)
+0.2.2. Use the [matching source archive](#install-a-downloaded-source-archive)
 for the installed vignette, or [install from a checkout](#install-from-a-checkout)
 for the R API. On Windows, build the
 [Linux R Docker image](site/containers.md#use-r-in-docker) from the matching
@@ -189,7 +189,7 @@ R CMD INSTALL bindings/r
 Rscript -e 'library(qspquest); print(packageVersion("qspquest"))'
 ```
 
-Expected version: `0.2.1`. Keep the complete checkout for the source build;
+Expected version: `0.2.2`. Keep the complete checkout for the source build;
 copying only `bindings/r` is insufficient. The
 [R quickstart](R-USER-GUIDE.md#quickstart) runs a complete model.
 For the installed vignette, use a source archive prepared as described below.
@@ -204,14 +204,14 @@ mkdir -p "$HOME/R/qspquest-library"
 export R_LIBS_USER="$HOME/R/qspquest-library"
 export R_HOME="$(R RHOME)"
 Rscript -e 'install.packages("jsonlite", repos="https://cloud.r-project.org")'
-R CMD INSTALL --library="$R_LIBS_USER" ./qspquest_0.2.1.tar.gz
+R CMD INSTALL --library="$R_LIBS_USER" ./qspquest_0.2.2.tar.gz
 Rscript -e 'library(qspquest); print(packageVersion("qspquest"))'
 ```
 
-Expected version: `0.2.1`. Cargo downloads the locked dependencies as needed;
+Expected version: `0.2.2`. Cargo downloads the locked dependencies as needed;
 you do not need to run `cargo fetch` separately. The package links to your R
 runtime, which must remain installed. Open the installed tutorial from R with
-`vignette("dose-simulation-and-fitting", package = "qspquest")`.
+`utils::browseURL(system.file("doc", "dose-simulation-and-fitting.html", package = "qspquest"))`.
 
 For an offline Linux/macOS CRAN candidate, make the locked dependencies
 available in the Cargo cache. From the complete checkout run
@@ -227,7 +227,7 @@ the build tools on `PATH`:
 
 ```r
 install.packages("jsonlite", repos = "https://cloud.r-project.org")
-install.packages("qspquest_0.2.1.tar.gz", repos = NULL, type = "source")
+install.packages("qspquest_0.2.2.tar.gz", repos = NULL, type = "source")
 library(qspquest)
 packageVersion("qspquest")
 ```
@@ -247,7 +247,7 @@ R installation file. The preparation script needs Python 3.11 or newer:
 python3 scripts/prepare-r-source.py /tmp/qspquest-r-source
 ```
 
-The output is `/tmp/qspquest-r-source/qspquest_0.2.1.tar.gz`. For a direct
+The output is `/tmp/qspquest-r-source/qspquest_0.2.2.tar.gz`. For a direct
 checkout installation, use `R CMD INSTALL bindings/r` from the checkout root;
 copying only `bindings/r` is insufficient.
 
@@ -284,7 +284,7 @@ pass its path to `pip`. R users install the separate R source archive with
 | --- | --- | --- |
 | `qspquest-0.4.0-cp310-abi3-macosx_11_0_arm64.whl` | CPython 3.10+ on macOS Apple Silicon | None |
 | `qspquest-0.4.0.tar.gz` | Python source installation | Rust 1.89 or newer, Cargo and a native compiler |
-| `qspquest_0.2.1.tar.gz` | R source installation | R, its compatible C compiler, Rust 1.89 or newer and Cargo |
+| `qspquest_0.2.2.tar.gz` | R source installation | R, its compatible C compiler, Rust 1.89 or newer and Cargo |
 
 The hyphenated `.tar.gz` is the Python package; the underscored archive is the R
 package. Neither is the complete project archive `archives/qspquest.tar.gz`.

@@ -281,15 +281,19 @@ impl Budget {
     /// Charge one native call before it runs, including calls that fail.
     pub fn charge(&self) -> Result<()> {
         self.check()?;
-        let charged = self
-            .used
-            .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |used| {
-                (used < self.maximum).then_some(used + 1)
-            });
-        if charged.is_err() {
-            return fail_code("aggregate native simulation budget exhausted", "budget");
+        let mut used = self.used.load(Ordering::SeqCst);
+        while used < self.maximum {
+            match self.used.compare_exchange_weak(
+                used,
+                used + 1,
+                Ordering::SeqCst,
+                Ordering::SeqCst,
+            ) {
+                Ok(_) => return Ok(()),
+                Err(current) => used = current,
+            }
         }
-        Ok(())
+        fail_code("aggregate native simulation budget exhausted", "budget")
     }
     /// Charge one native call, including calls that fail, then execute it.
     pub fn run(&self, model: &Arc<CompiledDocument>, request: &Value) -> Result<RunOutput> {
