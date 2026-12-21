@@ -23,6 +23,8 @@
   Rustls and WebPKI dependencies. The release locks `rmcp` 3.16.0, `zip` 9.8.2,
   `wasmtime` 48.0.12, `rustls` 0.23.49 and `rustls-webpki` 0.103.16. It also
   updates URL parsing, the bundled root certificates and the Tokio runtime.
+- R package 0.2.2 preserves the offline HTML tutorial and runnable examples in
+  CRAN archives and builds with Rust 1.99 while keeping the Rust 1.89 minimum.
 - R package 0.2.1: `global_sensitivity`, `virtual_population` and
   `sample_posterior` accept named lists of readouts, constraints, calibration
   targets, observations and experiments (names become readout names or
