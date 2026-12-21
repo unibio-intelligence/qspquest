@@ -2,6 +2,7 @@
 import importlib.util
 from pathlib import Path
 import os
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -13,6 +14,24 @@ spec.loader.exec_module(r_source)
 
 
 class LockedRSourceTests(unittest.TestCase):
+    @unittest.skipUnless(shutil.which("R"), "R is required to render the source archive tutorial")
+    def test_only_standalone_source_registers_the_vignette(self):
+        root = SCRIPT.parents[1]
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp)
+            standalone = r_source.prepare(root, path / "standalone")
+            cran = r_source.prepare(root, path / "cran", register_vignette=False)
+            for name in ("vignettes", "build/vignette.rds", "R/vignette.R",
+                         "inst/doc/dose-simulation-and-fitting.Rhtml"):
+                with self.subTest(name=name):
+                    self.assertTrue((standalone / name).exists())
+                    self.assertFalse((cran / name).exists())
+            self.assertIn("VignetteBuilder: qspquest", (standalone / "DESCRIPTION").read_text())
+            self.assertNotIn("VignetteBuilder:", (cran / "DESCRIPTION").read_text())
+            for suffix in ("html", "R"):
+                name = f"inst/doc/dose-simulation-and-fitting.{suffix}"
+                self.assertEqual((standalone / name).read_bytes(), (cran / name).read_bytes())
+
     def test_required_legal_notices_are_complete_and_missing_credits_fail(self):
         text = ("Title\n" + "=" * 72 + "\n"
                 "selected 1.0 — LICENSE\nunused 2.0 — LICENSE\n" + "-" * 72 + "\n"

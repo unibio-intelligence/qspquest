@@ -15,23 +15,24 @@ bytes; model text and requests up to one million bytes.
 
 ## Installation
 
-On Linux and macOS, use the matching `qspquest_0.2.1.tar.gz` source archive
+On Linux and macOS, use the matching `qspquest_0.2.2.tar.gz` source archive
 for the examples below. Install R, a compatible C compiler, and Rust 1.89 or
 newer with Cargo on `PATH`. Run these commands from the archive's directory.
 
 ```r
 install.packages("jsonlite", repos = "https://cloud.r-project.org")
-install.packages("qspquest_0.2.1.tar.gz", repos = NULL, type = "source")
+install.packages("qspquest_0.2.2.tar.gz", repos = NULL, type = "source")
 library(qspquest)
 packageVersion("qspquest")
-vignette("dose-simulation-and-fitting", package = "qspquest")
+utils::browseURL(system.file("doc", "dose-simulation-and-fitting.html",
+                             package = "qspquest"))
 ```
 
 The installed tutorial uses `run_request()`, `bolus_dose()`, and
 `individual_fit_request()` to simulate a dose, fit concentrations from a CSV
 file, and plot observed versus predicted values.
 
-Expected version: `0.2.1`. The archive contains the Rust workspace and builds the
+Expected version: `0.2.2`. The archive contains the Rust workspace and builds the
 native engine locally. Cargo downloads locked registry dependencies on the first
 installation. An offline installation requires those dependencies already cached;
 set `CARGO_NET_OFFLINE=true` to require offline operation. The package links to
@@ -52,20 +53,22 @@ run:
 
 ```sh
 python3 scripts/prepare-r-source.py /tmp/qspquest-cran --cran
-R CMD check --as-cran --no-manual /tmp/qspquest-cran/qspquest_0.2.1.tar.gz
+R CMD check --as-cran --no-manual /tmp/qspquest-cran/qspquest_0.2.2.tar.gz
 ```
 
-The archive includes a versioned HTML vignette generated from the source with
-base R. The check installs the package, executes the vignette examples against
-the native engine, and rebuilds the HTML.
+The CRAN archive includes the versioned HTML tutorial and its runnable R
+script, generated from the same source with base R. Run the complete script
+against the installed package with
+`source(system.file("doc", "dose-simulation-and-fitting.R", package = "qspquest"))`.
 
 Preparation uses the existing Cargo cache to bundle the locked Rust dependency
 sources with their licenses and author credits. It refuses dependency version,
 source or checksum changes. The resulting archive compiles offline with at most
-two jobs and includes both the vignette and the runnable script at
+two jobs and also includes the quickstart script at
 `system.file("doc", "quickstart.R", package = "qspquest")`. Its source package
 supports Unix platforms; Windows binaries are not bundled. Check the exact
-archive on the target platforms before submission. Rust 1.89 or newer is required; the release checks use 1.98.1.
+archive on the target platforms before submission. Check both the supported
+Rust 1.89 minimum and the compiler used by CRAN's current Linux pretest.
 
 ## Count and correlated binomial fitting
 

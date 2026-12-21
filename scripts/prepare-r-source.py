@@ -3,7 +3,7 @@
 
 Installing the archive requires R, a compatible C compiler and Rust/Cargo.
 The CRAN archive bundles Cargo's locked dependencies. Both archives include
-the HTML vignette and its executable R examples.
+the HTML tutorial and its executable R examples.
 """
 import argparse
 import hashlib
@@ -20,26 +20,30 @@ import tomllib
 VIGNETTE = "dose-simulation-and-fitting.Rhtml"
 
 
-def build_vignette(package, r):
-    """Weave and tangle the vignette into inst/doc and write R's vignette index."""
-    subprocess.run(
-        [r, "--vanilla", "--slave", "-e",
-         'source("R/vignette.R"); file <- commandArgs(TRUE)[1L]; '
-         'version <- read.dcf("DESCRIPTION", fields = "Version")[1L]; '
-         '.weave_vignette(file, output_dir = "inst/doc", version = version); '
-         '.tangle_vignette(file, output_dir = "inst/doc"); '
-         'info <- tools::vignetteInfo(file); name <- tools::file_path_sans_ext(info$file); '
-         'index <- data.frame(File = info$file, Title = info$title, '
-         'PDF = paste0(name, ".html"), R = paste0(name, ".R"), stringsAsFactors = FALSE); '
-         'index$Depends <- list(info$depends); index$Keywords <- list(info$keywords); '
-         'dir.create("build"); saveRDS(index, "build/vignette.rds", version = 2L)',
-         "--args", f"vignettes/{VIGNETTE}"],
-        cwd=package,
-        check=True,
+def build_tutorial(binding, package, r, register_vignette):
+    """Render the installed guide and optionally index it as a vignette."""
+    binding = binding.resolve()
+    source = binding / "vignettes" / VIGNETTE
+    code = (
+        'args <- commandArgs(TRUE); source(args[1L]); file <- args[2L]; '
+        'version <- read.dcf("DESCRIPTION", fields = "Version")[1L]; '
+        '.weave_vignette(file, output_dir = "inst/doc", version = version); '
+        '.tangle_vignette(file, output_dir = "inst/doc"); '
     )
+    if register_vignette:
+        code += (
+            'info <- tools::vignetteInfo(file); name <- tools::file_path_sans_ext(info$file); '
+            'index <- data.frame(File = info$file, Title = info$title, '
+            'PDF = paste0(name, ".html"), R = paste0(name, ".R"), stringsAsFactors = FALSE); '
+            'index$Depends <- list(info$depends); index$Keywords <- list(info$keywords); '
+            'dir.create("build"); saveRDS(index, "build/vignette.rds", version = 2L)'
+        )
+        source = Path("vignettes") / VIGNETTE
+    subprocess.run([r, "--vanilla", "--slave", "-e", code, "--args",
+                    str(binding / "R/vignette.R"), str(source)], cwd=package, check=True)
 
 
-def prepare(root, destination, r="R"):
+def prepare(root, destination, r="R", *, register_vignette=True):
     destination.mkdir(parents=True, exist_ok=False)
     package = destination / "qspquest"
     package.mkdir()
@@ -52,16 +56,25 @@ def prepare(root, destination, r="R"):
 
     for name in ["DESCRIPTION", "NAMESPACE", "src/entrypoint.c"]:
         copy(root / "bindings/r" / name, package / name)
+    if not register_vignette:
+        description = package / "DESCRIPTION"
+        text, removed = re.subn(r"(?m)^VignetteBuilder: qspquest\n", "", description.read_text())
+        if removed != 1:
+            raise ValueError("Expected exactly one QSPQuest vignette builder in DESCRIPTION")
+        description.write_text(text)
     copy(root / "bindings/r/LICENSE", package / "inst/licenses/qspquest-LICENSE")
     copy(root / "THIRD-PARTY-NOTICES.txt", package / "inst/THIRD-PARTY-NOTICES.txt")
     for directory, suffix in [("R", ".R"), ("man", ".Rd")]:
         for source in sorted((root / "bindings/r" / directory).glob("*" + suffix)):
+            if not register_vignette and source == root / "bindings/r/R/vignette.R":
+                continue
             copy(source, package / directory / source.name)
     if (root / "bindings/r/inst").is_dir():
         shutil.copytree(root / "bindings/r/inst", package / "inst", dirs_exist_ok=True)
-    copy(root / "bindings/r/vignettes" / VIGNETTE, package / "vignettes" / VIGNETTE)
-    copy(package / "vignettes" / VIGNETTE, package / "inst/doc" / VIGNETTE)
-    build_vignette(package, r)
+    if register_vignette:
+        copy(root / "bindings/r/vignettes" / VIGNETTE, package / "vignettes" / VIGNETTE)
+        copy(package / "vignettes" / VIGNETTE, package / "inst/doc" / VIGNETTE)
+    build_tutorial(root / "bindings/r", package, r, register_vignette)
     for name in ("profiled-proportional.qsp", "profiled-proportional-fit.json"):
         source = root / "docs/examples" / name
         if source.is_file():
@@ -196,7 +209,7 @@ def vendored_dependencies(crate_details, locked):
 
 def prepare_cran(root, destination, cargo="cargo", r="R"):
     """Assemble an offline R package from the locked, selected engine sources."""
-    package = prepare(root, destination, r)
+    package = prepare(root, destination, r, register_vignette=False)
     binding = root / "bindings/r"
     engine = package / "src/engine"
     for name in ("configure", "cleanup", "src/Makevars.in"):
@@ -260,7 +273,8 @@ def prepare_cran(root, destination, cargo="cargo", r="R"):
                      for folder in vendor.iterdir() if folder.is_dir()}
     packages = vendored_dependencies(crate_details, tomllib.loads(lock.read_text())["package"])
     notices_text, notices = dependency_notices((root / "THIRD-PARTY-NOTICES.txt").read_text(), packages)
-    with tarfile.open(package / "src/rust-vendor.tar.xz", "w:xz", preset=6) as archive:
+    with tarfile.open(package / "src/rust-vendor.tar.xz", "w:xz", preset=6,
+                      format=tarfile.USTAR_FORMAT) as archive:
         for path in sorted(vendor.rglob("*")):
             if path.is_symlink():
                 raise ValueError(f"Vendored dependency contains a symlink: {path}")
