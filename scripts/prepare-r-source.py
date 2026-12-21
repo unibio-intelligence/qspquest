@@ -130,7 +130,7 @@ def validate_lock(original, selected):
 def dependency_notices(text, packages):
     """Select existing complete notice texts without dropping required credits."""
     required = {(p["name"], p["version"]) for p in packages}
-    covered = set()
+    notices = {key: [] for key in required}
     sections = ["Third-party Rust dependency notices for the QSPQuest R package\n"]
     for block in re.split(r"(?m)^={72}\n(?=\S+ \S+ — )", text)[1:]:
         header, separator, notice = block.partition("-" * 72 + "\n")
@@ -140,32 +140,58 @@ def dependency_notices(text, packages):
         for line in header.splitlines():
             match = re.match(r"^(\S+) (\S+) — ", line)
             if match and match.groups() in required:
-                covered.add(match.groups())
+                notices[match.groups()].append(notice)
                 selected.append(line)
         if selected:
             sections.append("=" * 72 + "\n" + "\n".join(selected) + "\n" + separator + notice)
-    if required - covered:
-        raise ValueError(f"Missing legal notices for Rust dependencies: {sorted(required - covered)}")
-    return "\n".join(sections)
+    missing = sorted(key for key, texts in notices.items() if not texts)
+    if missing:
+        raise ValueError(f"Missing legal notices for Rust dependencies: {missing}")
+    return "\n".join(sections), notices
 
 
-def copyright_holders(folder):
-    """Named holders from a crate's own legal files, excluding license templates."""
+def copyright_holders(notices):
+    """Extract named holders from the retained notices, including wrapped names."""
+    copyright_line = re.compile(
+        r"^(\s*)(?:[A-Z][A-Z0-9_-]*,\s+)?Copyright\s+"
+        r"(?:(?:\([cC]\)|©)[,\s]*|(?=[0-9]{4}\b))(.+)$"
+    )
     holders = []
-    for path in sorted(folder.iterdir()):
-        if not (path.is_file() and re.match(r"(?i)^(license|licence|copying|copyright|notice|authors)",
-                                            path.name)):
-            continue
-        for line in path.read_text(errors="replace").splitlines():
-            match = re.match(r"^\s*Copyright\s+(?:\(c\)|\(C\)|©)?\s*(.+)$", line)
-            if not match or re.search(r"[\[\]{}]", match[1]):
+    for notice in notices:
+        lines = notice.splitlines()
+        for index, line in enumerate(lines):
+            match = copyright_line.match(line)
+            if not match or re.search(r"[\[\]{}]", match[2]):
                 continue
-            holder = re.sub(r"\s*<[^>]*>", "", match[1])
+            parts = [match[2].strip()]
+            for following in lines[index + 1:]:
+                text = following.strip()
+                if not text or copyright_line.match(following):
+                    break
+                if len(following) - len(following.lstrip()) <= len(match[1]) and not parts[-1].endswith(","):
+                    break
+                parts.append(text)
+                if re.search(r"(?i)all rights reserved", " ".join(parts)):
+                    break
+            holder = re.sub(r"\s*<[^>]*>|\s+https?://\S+.*$", "", " ".join(parts))
             holder = re.sub(r"(?i)\s*all rights reserved\.?", "", holder)
             holder = re.sub(r"^[0-9][0-9,\-– ]*", "", holder).strip(" ,.")
+            holder = re.sub(r"\s+or$", "", holder)
             if re.search(r"[A-Za-z]{2}", holder) and holder not in holders:
                 holders.append(holder)
     return holders
+
+
+def vendored_dependencies(crate_details, locked):
+    """Require every shipment folder, including optional stubs, to have a locked identity."""
+    dependencies = [p for p in locked if "source" in p]
+    sources = {(p["name"], p["version"]): p["source"] for p in dependencies}
+    packages = {(p["name"], p["version"]): p for p in crate_details.values()}
+    if len(packages) != len(crate_details) or len(sources) != len(dependencies) or packages.keys() != sources.keys():
+        raise ValueError(f"Rust vendor and lock inventories differ: "
+                         f"missing {sorted(sources.keys() - packages.keys())}, "
+                         f"extra {sorted(packages.keys() - sources.keys())}")
+    return [dict(packages[key], source=sources[key]) for key in sorted(packages)]
 
 
 def prepare_cran(root, destination, cargo="cargo", r="R"):
@@ -210,12 +236,10 @@ def prepare_cran(root, destination, cargo="cargo", r="R"):
         path.write_text(re.sub(r"(?ms)^\[\[example\]\]\n.*?(?=^\[|\Z)", "", path.read_text()))
     # Removing unused workspace members prunes the lockfile without updating any
     # selected dependency. Refuse any unreviewed version, source or checksum.
-    result = subprocess.run([cargo, "metadata", "--offline", "--format-version", "1"],
-                            cwd=engine, check=True, text=True, capture_output=True)
-    validate_lock(root / "Cargo.lock", engine / "Cargo.lock")
-    metadata = json.loads(result.stdout)
-    packages = sorted((p for p in metadata["packages"] if p["source"]),
-                      key=lambda p: (p["name"], p["version"]))
+    subprocess.run([cargo, "metadata", "--offline", "--format-version", "1"],
+                   cwd=engine, check=True, text=True, capture_output=True)
+    lock = engine / "Cargo.lock"
+    validate_lock(root / "Cargo.lock", lock)
     vendor = destination / "rust-vendor"
     result = subprocess.run([cargo, "vendor", "--offline", "--locked", str(vendor)],
                             cwd=engine, check=True, text=True, capture_output=True)
@@ -223,17 +247,19 @@ def prepare_cran(root, destination, cargo="cargo", r="R"):
     if "@VENDOR@" not in config or str(destination) in config:
         raise ValueError("Cargo did not produce a relocatable vendor configuration")
     (package / "src/cargo-config.in").write_text(config)
-    supported = set()
+    source_packages = set()
     for target in ("x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu",
                    "x86_64-apple-darwin", "aarch64-apple-darwin"):
         filtered = subprocess.run([cargo, "metadata", "--frozen", "--offline",
                                    "--format-version", "1", "--filter-platform", target],
                                   cwd=engine, check=True, text=True, capture_output=True)
-        supported.update(p["id"] for p in json.loads(filtered.stdout)["packages"])
-    source_packages = {(p["name"], p["version"]) for p in packages if p["id"] in supported}
+        source_packages.update((p["name"], p["version"])
+                               for p in json.loads(filtered.stdout)["packages"] if p["source"])
     omitted = []
     crate_details = {folder.name: tomllib.loads((folder / "Cargo.toml").read_text())["package"]
                      for folder in vendor.iterdir() if folder.is_dir()}
+    packages = vendored_dependencies(crate_details, tomllib.loads(lock.read_text())["package"])
+    notices_text, notices = dependency_notices((root / "THIRD-PARTY-NOTICES.txt").read_text(), packages)
     with tarfile.open(package / "src/rust-vendor.tar.xz", "w:xz", preset=6) as archive:
         for path in sorted(vendor.rglob("*")):
             if path.is_symlink():
@@ -266,12 +292,10 @@ def prepare_cran(root, destination, cargo="cargo", r="R"):
                "THIRD-PARTY-NOTICES.txt supplies copyright and license texts.",
                "Crate-local license files are also retained where provided.",
                "Cargo.lock records exact versions and checksums.", ""]
-    folders = {(details["name"], details["version"]): vendor / folder
-               for folder, details in crate_details.items()}
     inventory = []
     for item in packages:
-        names = item["authors"]
-        holders = copyright_holders(folders[(item["name"], item["version"])])
+        names = item.get("authors", [])
+        holders = copyright_holders(notices[(item["name"], item["version"])])
         if not holders:
             holders = [re.sub(r"\s*<[^>]*>", "", name).strip() for name in names]
             holders = [name for name in holders if name]
@@ -282,8 +306,8 @@ def prepare_cran(root, destination, cargo="cargo", r="R"):
         credits += [f"{item['name']} {item['version']}",
                     "Authors: " + ("; ".join(names) if names else "not declared in Cargo metadata"),
                     "Copyright: " + "; ".join(holders),
-                    "License: " + str(item["license"]), ""]
-        inventory.append({k: item[k] for k in ("name", "version", "source", "license", "authors")})
+                    "License: " + str(item.get("license")), ""]
+        inventory.append({**{k: item.get(k) for k in ("name", "version", "source", "license")}, "authors": names})
     (package / "inst/COPYRIGHTS").write_text("\n".join(credits))
     description = (package / "DESCRIPTION").read_text()
     # R's DESCRIPTION can refer to the complete contributor/copyright inventory.
@@ -299,9 +323,7 @@ def prepare_cran(root, destination, cargo="cargo", r="R"):
         raise ValueError("DESCRIPTION must end Authors@R with the UniBio Intelligence entry")
     description += "OS_type: unix\n"
     (package / "DESCRIPTION").write_text(description)
-    (package / "inst/THIRD-PARTY-NOTICES.txt").write_text(
-        dependency_notices((root / "THIRD-PARTY-NOTICES.txt").read_text(), packages)
-    )
+    (package / "inst/THIRD-PARTY-NOTICES.txt").write_text(notices_text)
     (destination / "dependency-inventory.json").write_text(json.dumps(inventory, indent=2) + "\n")
     (destination / "omitted-platform-files.json").write_text(json.dumps(omitted, indent=2) + "\n")
     # Restore Cargo's configuration path only during configure, keeping hidden
