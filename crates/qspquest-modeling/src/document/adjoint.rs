@@ -474,6 +474,7 @@ pub fn execute(document: &ModelDocument, request: &AdjointRequest) -> Result<Adj
             .p(p.iter().copied())
             .rtol(regimen.rtol)
             .atol(atol.iter().copied())
+            .adjoint_atol([adjoint_atol])
             .param_rtol(regimen.rtol)
             .param_atol([gradient_atol])
             .rhs_adjoint_implicit(
@@ -537,18 +538,15 @@ pub fn execute(document: &ModelDocument, request: &AdjointRequest) -> Result<Adj
             .map_err(|error| budget.solver_error(error))
     };
     let problem = build_problem(atol)?;
-    // Diffsol uses the owning problem's state tolerance for the adjoint.
-    // Checkpoint replay retains the original primal problem and tolerances.
+    // Diffsol uses the owning problem's state tolerance to select the initial
+    // reverse step. Checkpoint replay uses the forward solver's primal tolerance.
     let reverse_problem = build_problem(&[adjoint_atol])?;
     let mut forward = problem
         .bdf::<LS>()
         .map_err(|error| budget.solver_error(error))?;
     forward.config_mut().maximum_newton_fails = budget.maximum.min(2000) as usize;
     forward.config_mut().minimum_timestep = 0.0;
-    #[cfg(diffsol_step_limit)]
-    {
-        forward.config_mut().maximum_number_timesteps = budget.maximum as usize;
-    }
+    forward.config_mut().maximum_number_timesteps = budget.maximum as usize;
     let (checkpointing, solution, reason) = forward
         .solve_dense_with_checkpointing(&times, Some(CHECKPOINT_STEPS))
         .map_err(|error| budget.solver_error(error))?;
@@ -602,10 +600,7 @@ pub fn execute(document: &ModelDocument, request: &AdjointRequest) -> Result<Adj
         .map_err(|error| budget.solver_error(error))?;
     backward.config_mut().maximum_newton_fails = budget.maximum.min(2000) as usize;
     backward.config_mut().minimum_timestep = 0.0;
-    #[cfg(diffsol_step_limit)]
-    {
-        backward.config_mut().maximum_number_timesteps = budget.maximum as usize;
-    }
+    backward.config_mut().maximum_number_timesteps = budget.maximum as usize;
     let (state, _) = backward
         .solve_adjoint_backwards_pass(&times, &[&impulses])
         .map_err(|error| budget.solver_error(error))?;

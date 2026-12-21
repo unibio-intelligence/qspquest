@@ -326,9 +326,13 @@ pub struct Request {
 pub struct StateReset {
     pub target: String,
     pub time: Quantity,
+    /// A state quantity for `set`; a nonnegative factor with unit `1` for `multiply`.
     pub value: Quantity,
     pub order: u32,
     pub active_inputs: crate::ActiveInputs,
+    /// Omitted means `set`, which is also never serialized.
+    #[serde(default, skip_serializing_if = "crate::ResetOperation::is_set")]
+    pub operation: crate::ResetOperation,
 }
 
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]

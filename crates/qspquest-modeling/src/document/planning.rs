@@ -11,6 +11,18 @@ pub(super) fn exact_unit(unit: Unit, declared: Option<&str>) -> ExactUnit {
     }
 }
 
+/// The quantity unit of a multiply reset, which is a factor rather than a state amount.
+pub(super) fn reset_factor_unit(event: &crate::Event) -> Option<ExactUnit> {
+    matches!(
+        event,
+        crate::Event::Reset {
+            operation: qspquest_core::ResetOperation::Multiply,
+            ..
+        }
+    )
+    .then(|| exact_unit(Unit::ONE, Some("1")))
+}
+
 impl CompiledDocument {
     /// Prepare a run without integration or readout evaluation.
     /// The prospective identity is shared with execution; future domain and convergence
@@ -191,7 +203,9 @@ impl CompiledDocument {
             .iter()
             .map(|event| {
                 let index = event.target();
-                let unit = if matches!(event, crate::Event::Reset { .. }) {
+                let unit = if let Some(unit) = reset_factor_unit(event) {
+                    unit
+                } else if matches!(event, crate::Event::Reset { .. }) {
                     exact_unit(
                         Unit::parse(&self.state_unit_names[index])?,
                         Some(&self.state_unit_names[index]),

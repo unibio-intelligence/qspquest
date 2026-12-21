@@ -5,7 +5,7 @@ observations using QSPQuest's R package. The native engine runs locally;
 these examples require no Ubi account, Julia runtime, or simulation service.
 All parameter values and data in this guide are synthetic.
 
-This guide uses the 0.2.0 R API. The 0.2.0 source archives include the
+This guide uses the 0.2.1 R API. The 0.2.1 source archives include the
 `dose-simulation-and-fitting` vignette. Run `browseVignettes("qspquest")`
 to open the bolus simulation, CSV-based fit, and observed-versus-predicted
 plot tutorial from the installed package. Check
@@ -33,7 +33,7 @@ outputs. Use the version of this guide that matches the installed source version
 ## Install and verify
 
 Installation requires R, a compatible C compiler, Rust 1.89 or newer and Cargo on `PATH`,
-and the standalone R archive `qspquest_0.2.0.tar.gz`. The archive contains its
+and the standalone R archive `qspquest_0.2.1.tar.gz`. The archive contains its
 Rust workspace; no separate QSPQuest source checkout is required.
 Install `jsonlite` 2.0.0 or newer to preserve numeric request precision.
 
@@ -41,7 +41,7 @@ In R or RStudio, from the directory containing the archive:
 
 ```r
 install.packages("jsonlite", repos = "https://cloud.r-project.org")
-install.packages("qspquest_0.2.0.tar.gz", repos = NULL, type = "source")
+install.packages("qspquest_0.2.1.tar.gz", repos = NULL, type = "source")
 ```
 
 Then verify the installation:
@@ -52,7 +52,7 @@ library(jsonlite)
 packageVersion("qspquest")
 ```
 
-Expected version: `0.2.0`. Cargo downloads locked dependencies on first
+Expected version: `0.2.1`. Cargo downloads locked dependencies on first
 installation, so network access is required unless they are already cached.
 The Linux/macOS archive prepared with `scripts/prepare-r-source.py --cran`
 instead bundles those dependency sources and compiles offline with two jobs.

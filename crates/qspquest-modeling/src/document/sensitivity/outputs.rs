@@ -235,6 +235,7 @@ mod tests {
                 infusion(1., 0, 12., 6.),
                 infusion(0., 1, 30., 10.),
                 Event::Reset {
+                    operation: qspquest_core::ResetOperation::Set,
                     time: 3.,
                     target: 0,
                     value: 0.,
@@ -243,6 +244,7 @@ mod tests {
                 },
                 infusion(3., 0, 10., 2.),
                 Event::Reset {
+                    operation: qspquest_core::ResetOperation::Set,
                     time: 4.,
                     target: 1,
                     value: 0.,

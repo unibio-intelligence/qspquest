@@ -12,14 +12,14 @@ archive bundles the locked Rust dependencies and compiles them with at most two
 jobs. Install `jsonlite` 2.0.0 or newer to preserve numeric request precision.
 
 If you need to install this version, run the following from the directory
-containing `qspquest_0.2.0.tar.gz`.
+containing `qspquest_0.2.1.tar.gz`.
 
 ```r
 install.packages("jsonlite", repos = "https://cloud.r-project.org")
-install.packages("qspquest_0.2.0.tar.gz", repos = NULL, type = "source")
+install.packages("qspquest_0.2.1.tar.gz", repos = NULL, type = "source")
 ```
 
-With QSPQuest 0.2.0 installed, run:
+With QSPQuest 0.2.1 installed, run:
 
 ```r
 library(qspquest)

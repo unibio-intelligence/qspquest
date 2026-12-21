@@ -1356,14 +1356,27 @@ impl CompiledDocument {
                     .position(|name| name == &reset.target)
                     .ok_or_else(|| invalid("unknown reset target"))?;
                 let time = convert(&reset.time)?;
-                let value = Unit::parse(&reset.value.unit)?
-                    .convert(reset.value.value, self.model.state_units[target])?;
+                let value = match reset.operation {
+                    qspquest_core::ResetOperation::Set => Unit::parse(&reset.value.unit)?
+                        .convert(reset.value.value, self.model.state_units[target])?,
+                    // A factor is written with unit `1`; `%`, `mg/mg` and other spellings are refused.
+                    qspquest_core::ResetOperation::Multiply if reset.value.unit == "1" => {
+                        Unit::ONE.convert(reset.value.value, Unit::ONE)?
+                    }
+                    qspquest_core::ResetOperation::Multiply => {
+                        return Err(Error::new(
+                            ErrorCode::Unit,
+                            "a multiply reset value must be a factor with unit 1",
+                        ))
+                    }
+                };
                 Ok(crate::Event::Reset {
                     time,
                     target,
                     value,
                     order: reset.order,
                     active_inputs: reset.active_inputs,
+                    operation: reset.operation,
                 })
             };
             let event = lower().map_err(|mut e| {

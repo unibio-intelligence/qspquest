@@ -304,9 +304,11 @@ impl Model for ScheduledSensitivity {
         time: f64,
         target: usize,
         value: f64,
+        operation: qspquest_core::ResetOperation,
         state: &mut [f64],
     ) -> Result<(), Error> {
-        self.binding().apply_reset(time, target, value, state)
+        self.binding()
+            .apply_reset(time, target, value, operation, state)
     }
     fn accumulate_infusion_rate(
         &self,

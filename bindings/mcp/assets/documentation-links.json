@@ -259,8 +259,8 @@
   ],
   "qspquest://guide/regimens": [
     [
-      19802,
-      19836,
+      20177,
+      20211,
       "#dose-relative-model-switches-json",
       "qspquest://guide/regimens#dose-relative-model-switches-json"
     ]
@@ -333,38 +333,38 @@
       "qspquest://schema/gaussian-objective-plan"
     ],
     [
-      23197,
-      23227,
+      23193,
+      23223,
       "schema/fit-request.schema.json",
       "qspquest://schema/fit"
     ],
     [
-      23254,
-      23281,
+      23250,
+      23277,
       "schema/fit-plan.schema.json",
       "qspquest://schema/fit-plan"
     ],
     [
-      30224,
-      30258,
+      30220,
+      30254,
       "schema/scalar-fit-plan.schema.json",
       "qspquest://schema/scalar-fit-plan"
     ],
     [
-      34768,
-      34800,
+      34764,
+      34796,
       "schema/periodic-plan.schema.json",
       "qspquest://schema/periodic-plan"
     ],
     [
-      36275,
-      36309,
+      36271,
+      36305,
       "schema/adjoint-request.schema.json",
       "qspquest://schema/adjoint-request"
     ],
     [
-      36724,
-      36757,
+      36720,
+      36753,
       "schema/adjoint-result.schema.json",
       "qspquest://schema/adjoint-result"
     ]

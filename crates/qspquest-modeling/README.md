@@ -2,11 +2,10 @@
 
 Model compiler, simulation, sensitivity and fitting engine for QSPQuest.
 
-Add `qspquest-modeling = "=0.3.0"` to your Cargo dependencies. This crate uses
-[Diffsol](https://crates.io/crates/diffsol) 0.18 from crates.io.
+Add `qspquest-modeling = "=0.4.0"` to your Cargo dependencies. This crate uses
+[Diffsol](https://crates.io/crates/diffsol) 0.20.3 from crates.io.
 
-QSPQuest's own CLI, Python, R and MCP builds use a newer upstream Diffsol
-revision with BDF fixes, and its validation applies to those builds. With
-Diffsol 0.18.0, a solve has no Diffsol step limit (the callback budget still
-bounds it), and some population fits may not certify a covariance. Each result
-records the Diffsol source it ran with in `backend_version`.
+QSPQuest's CLI, Python, R, WebAssembly and MCP builds pin the upstream Git
+revision for that release and record it in `backend_version`. Builds that use
+`qspquest-modeling` from crates.io report `crates-io:unlocked`. Both builds
+use the QSPQuest callback budget to bound solver work.

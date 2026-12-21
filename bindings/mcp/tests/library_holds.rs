@@ -137,7 +137,7 @@ fn unzip(bytes: &[u8]) -> std::collections::BTreeMap<String, Vec<u8>> {
             let mut file = archive.by_index(i).unwrap();
             let mut contents = Vec::new();
             file.read_to_end(&mut contents).unwrap();
-            (file.name().to_owned(), contents)
+            (file.name().unwrap().into_owned(), contents)
         })
         .collect()
 }

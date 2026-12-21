@@ -29,6 +29,25 @@ pub enum ActiveInputs {
     StopTarget,
 }
 
+/// How a scheduled reset changes its target: `set` assigns the value
+/// (x = v) and `multiply` scales the current state (x = v·x) by a
+/// nonnegative factor with unit `1`. `set` is the default and is never serialized, so
+/// a request without an operation keeps its bytes and request hash. Plans and
+/// records also carry the compiler identity, which changes between releases.
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ResetOperation {
+    #[default]
+    Set,
+    Multiply,
+}
+impl ResetOperation {
+    pub fn is_set(&self) -> bool {
+        *self == Self::Set
+    }
+}
+
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
@@ -39,6 +58,8 @@ pub enum Event {
         value: f64,
         order: u32,
         active_inputs: ActiveInputs,
+        #[serde(default, skip_serializing_if = "ResetOperation::is_set")]
+        operation: ResetOperation,
     },
     Bolus {
         time: f64,

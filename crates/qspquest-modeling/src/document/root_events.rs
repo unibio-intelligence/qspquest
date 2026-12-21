@@ -82,7 +82,18 @@ pub(super) fn compile(document: &ModelDocument) -> Result<Vec<Binding>, Error> {
                         .ok_or_else(|| invalid("root event action must name a declared state"))
                 };
                 let action = match &event.action {
-                    RootAction::Reset { target, value } => {
+                    RootAction::Reset {
+                        target,
+                        value,
+                        operation,
+                    } => {
+                        if *operation != qspquest_core::ResetOperation::Set {
+                            return Err(Error::new(
+                                qspquest_core::ErrorCode::Unsupported,
+                                "root-event resets can only set their target; schedule a \
+                                 multiply reset in regimen.resets instead",
+                            ));
+                        }
                         let (target, state) = state(target)?;
                         Action::Reset {
                             target,
@@ -166,7 +177,13 @@ impl BoundDocument {
             .action
         {
             Action::Reset { target, value } => {
-                self.apply_reset(time, target, value, state)?;
+                self.apply_reset(
+                    time,
+                    target,
+                    value,
+                    qspquest_core::ResetOperation::Set,
+                    state,
+                )?;
                 Ok(Some(target))
             }
             Action::Bolus { target, amount } => {

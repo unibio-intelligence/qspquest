@@ -62,6 +62,7 @@ fn fixture(count: usize, depot: bool) -> (ModelDocument, SensitivityRequest) {
         run.regimen.administrations[0].target = "central".into();
     }
     run.regimen.resets.push(StateReset {
+        operation: qspquest_core::ResetOperation::Set,
         target: "central".into(),
         time: q(2., "h"),
         value: q(2., "mg"),
@@ -156,6 +157,11 @@ fn linear_pk_sensitivity_keeps_coefficient_validation() {
     assert!(c.run(&request).is_ok());
     request.run.solver = Solver::AnalyticLinearPk;
     assert!(c.run(&request).is_err());
+    request.run.regimen.resets[0].operation = qspquest_core::ResetOperation::Multiply;
+    request.run.regimen.resets[0].value = q(0.5, "1");
+    let error = c.run(&request).unwrap_err();
+    assert_eq!(error.code, qspquest_core::ErrorCode::Unsupported);
+    assert!(error.message.contains("require diffsol_bdf"));
 }
 
 #[test]

@@ -381,6 +381,25 @@ fn adjoint_matches_sampled_objective_with_initial_and_direct_parameter_dependenc
 }
 
 #[test]
+fn adjoint_rejects_multiply_resets() {
+    let model: ModelDocument = serde_json::from_value(decay()).unwrap();
+    let mut run = request(2.0, &[]);
+    run["regimen"]["resets"] = json!([{
+        "time":q(1.0,"h"),"target":"central","operation":"multiply","value":q(0.5,"1"),
+        "order":0,"active_inputs":"continue"
+    }]);
+    let request: AdjointRequest = serde_json::from_value(json!({
+        "schema":"qspquest.adjoint/v0.1","run":run,
+        "with_respect_to":["k"],"objective_unit":"mg.h/L",
+        "terms":[{"output":"concentration","time":q(2.0,"h"),"weight":q(1.0,"h")}]
+    }))
+    .unwrap();
+    let error = adjoint::execute(&model, &request).unwrap_err();
+    assert_eq!(error.code, ErrorCode::Unsupported);
+    assert!(error.message.contains("without state jumps"));
+}
+
+#[test]
 fn adjoint_rejects_implicit_linear_pk_invariants() {
     let mut model = base(expr(0.0, "mg/h"));
     model["states"] = json!([]);
@@ -533,6 +552,17 @@ fn adjoint_propagates_through_one_way_exchange_with_scaled_states() {
         result.gradient
     );
     assert!((result.gradient[1].derivative.value * 1e3 - fraction).abs() < 2e-8);
+
+    // Differentiate only the initial state so the adjoint tolerance controls
+    // the reverse solve independently of the integrated gradient tolerance.
+    let mut scaled = request;
+    scaled.with_respect_to = vec!["initial".into()];
+    scaled.adjoint_atol = Some(1e-8);
+    let weight = 1e8;
+    scaled.terms[0].weight.value = weight;
+    let result = adjoint::execute(&model, &scaled).unwrap();
+    let normalized = result.gradient[0].derivative.value * 1e3 / weight;
+    assert!((normalized - fraction).abs() < 2e-8, "{normalized} != {fraction}");
 }
 
 #[test]

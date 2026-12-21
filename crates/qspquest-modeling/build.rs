@@ -24,7 +24,7 @@ fn relative_source_name(root: &Path, path: &Path) -> String {
 }
 /// Diffsol identity from the QSPQuest workspace lockfile. Our builds patch
 /// Diffsol to an exact upstream Git revision; an unpatched build uses crates.io.
-fn locked_diffsol(root: &Path) -> (String, bool) {
+fn locked_diffsol(root: &Path) -> String {
     let lock = fs::read_to_string(root.join("Cargo.lock")).expect("locked dependency identities");
     let dependency = lock
         .split("[[package]]")
@@ -40,10 +40,7 @@ fn locked_diffsol(root: &Path) -> (String, bool) {
     let version = field("version");
     let source = field("source");
     if source == "registry+https://github.com/rust-lang/crates.io-index" {
-        return (
-            format!("{version}+crates-io"),
-            version_at_least(version, 0, 19),
-        );
+        return format!("{version}+crates-io");
     }
     assert!(
         source.starts_with("git+https://github.com/martinjrobins/diffsol?rev="),
@@ -54,14 +51,7 @@ fn locked_diffsol(root: &Path) -> (String, bool) {
         .map(|(_, revision)| revision)
         .filter(|revision| revision.len() == 40 && revision.bytes().all(|b| b.is_ascii_hexdigit()))
         .expect("Diffsol Git source must name an exact revision");
-    // The pinned revisions postdate 0.18.0 and provide the step limit.
-    (format!("{version}+git:{revision}"), true)
-}
-fn version_at_least(version: &str, major: u64, minor: u64) -> bool {
-    let mut parts = version
-        .split(['.', '-', '+'])
-        .map(|part| part.parse::<u64>().unwrap_or(0));
-    (parts.next().unwrap_or(0), parts.next().unwrap_or(0)) >= (major, minor)
+    format!("{version}+git:{revision}")
 }
 /// Inside the QSPQuest workspace, hash every input of the engine build.
 fn workspace_sources(root: &Path) -> Vec<PathBuf> {
@@ -91,7 +81,6 @@ fn workspace_sources(root: &Path) -> Vec<PathBuf> {
     files
 }
 fn main() {
-    println!("cargo::rustc-check-cfg=cfg(diffsol_step_limit)");
     let manifest = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
     let workspace = manifest.join("../..");
     // A crate installed from crates.io is built in its consumer's workspace,
@@ -100,13 +89,11 @@ fn main() {
         .join("crates/qspquest-modeling/build.rs")
         .is_file()
         && workspace.join("Cargo.lock").is_file();
-    let (root, mut files, backend, step_limit) = if in_workspace {
-        let (backend, step_limit) = locked_diffsol(&workspace);
+    let (root, mut files, backend) = if in_workspace {
         (
             workspace.clone(),
             workspace_sources(&workspace),
-            backend,
-            step_limit,
+            locked_diffsol(&workspace),
         )
     } else {
         let mut files = Vec::new();
@@ -116,13 +103,9 @@ fn main() {
             manifest.clone(),
             files,
             "crates-io:unlocked".to_owned(),
-            false,
         )
     };
     println!("cargo:rustc-env=QSPQUEST_DIFFSOL_BACKEND={backend}");
-    if step_limit {
-        println!("cargo:rustc-cfg=diffsol_step_limit");
-    }
     files.sort();
     let mut hash = Sha256::new();
     for path in files {

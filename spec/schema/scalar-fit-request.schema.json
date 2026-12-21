@@ -437,6 +437,14 @@
       ],
       "type": "object"
     },
+    "ResetOperation": {
+      "description": "How a scheduled reset changes its target: `set` assigns the value (x = v) and `multiply` scales the current state (x = v·x) by a nonnegative factor with unit `1`. `set` is the default and is never serialized, so a request without an operation keeps its bytes and request hash. Plans and records also carry the compiler identity, which changes between releases.",
+      "enum": [
+        "set",
+        "multiply"
+      ],
+      "type": "string"
+    },
     "RunRequest": {
       "additionalProperties": false,
       "properties": {
@@ -521,6 +529,14 @@
         "active_inputs": {
           "$ref": "#/definitions/ActiveInputs"
         },
+        "operation": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/ResetOperation"
+            }
+          ],
+          "description": "Omitted means `set`, which is also never serialized."
+        },
         "order": {
           "format": "uint32",
           "minimum": 0.0,
@@ -533,7 +549,12 @@
           "$ref": "#/definitions/Quantity"
         },
         "value": {
-          "$ref": "#/definitions/Quantity"
+          "allOf": [
+            {
+              "$ref": "#/definitions/Quantity"
+            }
+          ],
+          "description": "A state quantity for `set`; a nonnegative factor with unit `1` for `multiply`."
         }
       },
       "required": [

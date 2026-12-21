@@ -18,7 +18,8 @@ export interface TextSimulationPayload {
     start?: number; end: number; samples: number[]; rtol: number; atol: number;
     events: Array<{kind: 'bolus'; time: number; target: number; amount: number}
       | {kind: 'infusion'; time: number; target: number; amount: number; duration: number}
-      | {kind: 'reset'; time: number; target: number; value: number; order: number; active_inputs: 'continue' | 'stop_target'}>;
+      | {kind: 'reset'; time: number; target: number; value: number; order: number; active_inputs: 'continue' | 'stop_target';
+          operation?: 'set' | 'multiply'}>;
   };
   callbacks?: number;
 }
@@ -44,7 +45,9 @@ export interface RegimenSimulationPayload extends Omit<TextSimulationPayload, 'p
     covariates?: Record<string, {value: number; unit: string}>;
     covariate_changes?: Array<{name: string; time: {value: number; unit: string}; value: {value: number; unit: string}}>;
     resets?: Array<{target: string; time: {value: number; unit: string};
-      value: {value: number; unit: string}; order: number; active_inputs: 'continue' | 'stop_target'}>;
+      value: {value: number; unit: string}; order: number; active_inputs: 'continue' | 'stop_target';
+      /** Omitted means `set`. A `multiply` value is a nonnegative factor with unit `1`. */
+      operation?: 'set' | 'multiply'}>;
     rtol: number;
     /** Legacy scalar in each state's unit. Supply exactly one tolerance mode. */
     atol?: number | null;
