@@ -18,10 +18,11 @@ class LockedRSourceTests(unittest.TestCase):
                 "selected 1.0 — LICENSE\nunused 2.0 — LICENSE\n" + "-" * 72 + "\n"
                 "Copyright (c) Example author\nPermission and conditions.\n" + "=" * 72 +
                 "\nAdditional license conditions.\n")
-        result = r_source.dependency_notices(text, [{"name": "selected", "version": "1.0"}])
+        result, notices = r_source.dependency_notices(text, [{"name": "selected", "version": "1.0"}])
         self.assertIn("Copyright (c) Example author\nPermission and conditions.", result)
         self.assertIn("Additional license conditions.", result)
         self.assertNotIn("unused 2.0", result)
+        self.assertEqual(r_source.copyright_holders(notices[("selected", "1.0")]), ["Example author"])
         with self.assertRaisesRegex(ValueError, "Missing legal notices"):
             r_source.dependency_notices(text, [{"name": "missing", "version": "1.0"}])
 
@@ -41,18 +42,28 @@ class LockedRSourceTests(unittest.TestCase):
                         r_source.validate_lock(original, selected)
 
     def test_copyright_holders_come_from_legal_files_without_templates(self):
-        with tempfile.TemporaryDirectory() as temp:
-            crate = Path(temp)
-            (crate / "LICENSE-MIT").write_text(
-                "Copyright (c) 2014 Alex Crichton <alex@example.invalid>\n"
-                "Copyright 2019, 2022 The Example Developers. All rights reserved.\n")
-            (crate / "LICENSE-APACHE").write_text(
-                "Copyright [yyyy] [name of copyright owner]\n"
-                "copyright license to reproduce, prepare Derivative Works of,\n"
-                "Copyright (c) 2015\nCopyright (c) 2014 Alex Crichton\n")
-            (crate / "README.md").write_text("Copyright 2020 Not A Legal File\n")
-            self.assertEqual(r_source.copyright_holders(crate),
-                             ["Alex Crichton", "The Example Developers"])
+        notices = [
+            "Copyright (c) 2014 Alex Crichton <alex@example.invalid>\n"
+            "Copyright 2019, 2022 The Example Developers and The Example\n"
+            "                      Research Foundation. All rights\n"
+            "                      reserved.\n",
+            "Copyright [yyyy] [name of copyright owner]\n"
+            "copyright license to reproduce, prepare Derivative Works of,\n"
+            "Copyright (c) 2015\nCopyright (c) 2014 Alex Crichton\n"
+            "Copyright © 2003-2009 A. Example or\n"
+            "Copyright notices are retained in src/* files where relevant.\n",
+        ]
+        self.assertEqual(r_source.copyright_holders(notices),
+                         ["Alex Crichton", "The Example Developers and The Example Research Foundation", "A. Example"])
+
+    def test_vendor_stubs_also_require_a_locked_identity(self):
+        lock = [{"name": "optional", "version": "1", "source": "registry+https://example.invalid/index"},
+                {"name": "workspace", "version": "1"}]
+        folders = {"optional-1": {"name": "optional", "version": "1", "license": "MIT"}}
+        self.assertEqual(r_source.vendored_dependencies(folders, lock),
+                         [dict(folders["optional-1"], source=lock[0]["source"])])
+        with self.assertRaisesRegex(ValueError, "inventories differ"):
+            r_source.vendored_dependencies({}, lock)
 
     def test_old_rust_is_rejected_before_unpacking_or_building(self):
         configure = SCRIPT.parents[1] / "bindings/r/configure"
